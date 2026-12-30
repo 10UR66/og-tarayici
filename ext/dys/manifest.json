@@ -1,0 +1,14 @@
+{
+ "manifest_version": 3,
+ "name": "Komisyon Tablosu, DYS'ye aktar",
+ "short_name": "DYS'ye aktar",
+ "version": "1.4",
+ "minimum_chrome_version": "111",
+ "description": "Komisyon Tablosu'ndaki görevlendirme yazılarını DYS yeni taslak ekranına doldurur. Gönder, Kaydet ve imza düğmelerine basmaz.",
+ "icons": {"128": "simge.png"},
+ "permissions": ["storage"],
+ "content_scripts": [
+  {"matches": ["https://dys.saglik.gov.tr/*"], "js": ["editor.js"], "world": "MAIN", "run_at": "document_idle"},
+  {"matches": ["https://dys.saglik.gov.tr/*"], "js": ["dys.js"], "run_at": "document_idle"}
+ ]
+}

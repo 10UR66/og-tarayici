@@ -1,0 +1,73 @@
+{
+ "name": "og-tarayici",
+ "version": "0.1.0",
+ "description": "OG Tarayıcı",
+ "main": "src/main.js",
+ "scripts": {
+  "hazirla": "node build/hazirla.js",
+  "start": "npm run hazirla && electron .",
+  "exe": "npm run hazirla && electron-builder --win dir --x64 --publish never && node build/kurulum.js"
+ },
+ "author": "Onur Görgülü",
+ "license": "UNLICENSED",
+ "devDependencies": {
+  "electron": "^45.8.3",
+  "electron-builder": "^26.18.0",
+  "esbuild": "^0.28.2",
+  "lucide-static": "^1.97.0"
+ },
+ "dependencies": {
+  "@fontsource-variable/schibsted-grotesk": "^6.0.2",
+  "@ghostery/adblocker-electron": "^2.20.6",
+  "@mozilla/readability": "^0.6.0",
+  "electron-chrome-extensions": "^4.10.0",
+  "electron-chrome-web-store": "^0.13.0",
+  "electron-updater": "^6.8.11"
+ },
+ "productName": "OG Tarayici",
+ "private": true,
+ "build": {
+  "appId": "tr.og.tarayici",
+  "productName": "OG Tarayici",
+  "electronLanguages": [
+   "tr",
+   "en-US"
+  ],
+  "files": [
+   "src/**/*",
+   "!**/*.map"
+  ],
+  "extraResources": [
+   {
+    "from": "ext",
+    "to": "ext"
+   },
+   {
+    "from": "assets",
+    "to": "assets"
+   }
+  ],
+  "win": {
+   "target": [
+    "dir"
+   ],
+   "icon": "build/icon.png"
+  },
+  "protocols": [
+   {
+    "name": "Web",
+    "schemes": [
+     "http",
+     "https"
+    ]
+   }
+  ],
+  "publish": [
+   {
+    "provider": "github",
+    "owner": "10UR66",
+    "repo": "og-tarayici"
+   }
+  ]
+ }
+}

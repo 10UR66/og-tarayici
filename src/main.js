@@ -1,0 +1,327 @@
+const { app, BrowserWindow, WebContentsView, ipcMain, session, Menu, dialog, shell, clipboard, nativeTheme, nativeImage, net } = require('electron');
+const path = require('path'), fs = require('fs'), { pathToFileURL, fileURLToPath } = require('url');
+const { ElectronChromeExtensions } = require('electron-chrome-extensions');
+const { installChromeWebStore, uninstallExtension } = require('electron-chrome-web-store');
+const { ElectronBlocker } = require('@ghostery/adblocker-electron');
+const { Kayit } = require('./veri'), { coz, host, ARAMA, guvenliDis } = require('./adres');
+
+const DENEME = !app.isPackaged && process.env.OG_DENEME;
+app.setPath('userData', DENEME || path.join(app.getPath('appData'), 'OG Tarayici'));
+app.setAppUserModelId('tr.og.tarayici');
+app.userAgentFallback = app.userAgentFallback.replace(/ (og-?tarayici|Electron)\/\S+/gi, '');
+if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
+
+const V = f => path.join(app.getPath('userData'), f), KAYNAK = __dirname.includes('app.asar') ? path.join(__dirname, '../..') : path.join(__dirname, '..');
+const kimlik = () => Math.random().toString(36).slice(2, 10);
+const durum = new Kayit(V('durum.json'), { alanlar: [{ id: 'is', ad: 'İş', aktif: null }, { id: 'kisisel', ad: 'Kişisel', aktif: null }], alan: 'is', sekmeler: [], boyut: null });
+const ayar = new Kayit(V('ayarlar.json'), { motor: 'google', tema: 'bogaz', engelle: true, engelSerbest: [], izinler: {}, dar: false, kapaliUzanti: [], ilk: true, indirmeSor: false });
+const gecmis = new Kayit(V('gecmis.json'), []), yerimi = new Kayit(V('yerimleri.json'), []);
+const program = new Kayit(V('programlar.json'), [{ id: 'dys', ad: 'DYS', url: 'https://dys.saglik.gov.tr/' }]);
+const cw = s => { const w = s?.view?.webContents; return w && !w.isDestroyed() ? w : null; };
+process.on('uncaughtException', h => { console.error('HATA', h); try { fs.appendFileSync(V('hata.txt'), `${new Date().toISOString()} ${h.stack}\n`); } catch {} });
+const pencereler = new Set(), wcSekme = new Map(), indirmeler = [], sertifikaSerbest = new Set(), popupSerbest = new Set();
+let ses, uzantilar, blocker = null, guncel = { durum: 'yok' }, ilkAcilis = [];
+
+const yayin = (ad, v) => { for (const p of pencereler) p.gonder(ad, v); };
+const ortak = () => ({ ayar: ayar.veri, programlar: program.veri, yerimleri: yerimi.veri, indirmeler: indirmeler.map(({ oge, ...i }) => i), guncel, surum: app.getVersion(), motorlar: Object.fromEntries(Object.entries(ARAMA).map(([k, v]) => [k, v[0]])) });
+const yayOrtak = () => yayin('ortak', ortak());
+
+class Pencere {
+  constructor({ gizli = false, ana = false, bos = false } = {}) {
+    this.gizli = gizli; this.ana = ana; this.sekmeler = []; this.kapanan = []; this.ikili = null; this.oran = .5; this.alan = { x: 240, y: 48, width: 900, height: 700 }; this.sorular = new Map(); this.ustAcik = false; this.tam = false;
+    this.ses = gizli ? session.fromPartition('gizli-' + kimlik(), { cache: true }) : ses; if (gizli) oturumKur(this.ses, true);
+    this.alanlar = ana ? durum.veri.alanlar : [{ id: 'tek', ad: gizli ? 'Gizli' : 'Pencere', aktif: null }]; this.aktifAlan = ana ? durum.veri.alan : 'tek';
+    if (!this.alanlar.some(a => a.id === this.aktifAlan)) this.aktifAlan = this.alanlar[0].id;
+    const b = ana && durum.veri.boyut || {};
+    this.win = new BrowserWindow({ width: b.width || 1360, height: b.height || 860, x: b.x, y: b.y, minWidth: 720, minHeight: 480, show: false, title: 'OG Tarayıcı', backgroundColor: '#1b3a4b', icon: path.join(__dirname, 'ui/simge.png'),
+      titleBarStyle: 'hidden', titleBarOverlay: process.platform === 'win32' ? { color: '#1b3a4b', symbolColor: '#ffffff', height: 47 } : false,
+      webPreferences: { preload: path.join(__dirname, 'preload-ui.bundle.js'), sandbox: true, contextIsolation: true } });
+    this.win.setMenuBarVisibility(false); if (b.maks) this.win.maximize();
+    this.ust = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload-ui.bundle.js'), sandbox: true, contextIsolation: true } }); this.ust.setBackgroundColor('#00000000');
+    for (const w of [this.win.webContents, this.ust.webContents]) { w.setWindowOpenHandler(() => ({ action: 'deny' })); w.on('will-navigate', e => e.preventDefault()); }
+    this.win.loadFile(path.join(__dirname, 'ui/index.html')); this.ust.webContents.loadFile(path.join(__dirname, 'ui/ust.html'));
+    this.win.once('ready-to-show', () => this.win.show());
+    pencereler.add(this);
+    const yer = () => { this.yerles(); if (ana && !this.win.isMinimized() && !this.win.isFullScreen()) { durum.veri.boyut = { ...this.win.getNormalBounds(), maks: this.win.isMaximized() }; durum.kaydet(); } };
+    this.win.on('resize', yer); this.win.on('move', yer);
+    this.win.on('enter-full-screen', () => this.yay()); this.win.on('leave-full-screen', () => this.yay());
+    this.win.on('close', () => { if (ana) this.sakla(true); this.bitti = true; for (const r of this.sorular.values()) r(null); this.sorular.clear(); });
+    this.win.on('closed', () => { pencereler.delete(this); for (const s of this.sekmeler) cw(s)?.close(); if (gizli) this.ses.clearStorageData(); });
+    if (ana) for (const s of durum.veri.sekmeler) this.sekmeler.push({ ...s, view: null });
+    if (!bos && !this.liste().length) this.ac('og://yeni'); else if (this.liste().length) this.sec(this.alanBilgi().aktif && this.bul(this.alanBilgi().aktif) ? this.alanBilgi().aktif : this.liste()[0].id);
+  }
+  gonder(ad, v) { for (const w of [this.win, this.ust]) try { if (!w.webContents.isDestroyed()) w.webContents.send('og:olay', ad, v); } catch {} }
+  alanBilgi() { return this.alanlar.find(a => a.id === this.aktifAlan); }
+  liste() { return this.sekmeler.filter(s => s.alan === this.aktifAlan); }
+  bul(id) { return this.sekmeler.find(s => s.id === id); }
+  get aktif() { return this.bul(this.alanBilgi().aktif); }
+  get wc() { return cw(this.aktif); }
+  yay() { if (this.bekleyen) return; this.bekleyen = setTimeout(() => { this.bekleyen = null; if (this.bitti) return;
+    const w = this.wc; this.gonder('durum', { gizli: this.gizli, ana: this.ana, tam: this.win.isFullScreen(), sayfaTam: this.tam, alanlar: this.alanlar, alan: this.aktifAlan, aktif: this.alanBilgi().aktif, ikili: this.ikiliGoster() ? this.ikili : null, oran: this.oran,
+      sekmeler: this.sekmeler.map(({ view, ...s }) => ({ ...s, uyuyor: !view && !s.url.startsWith('og:') })), geri: !!w?.navigationHistory.canGoBack(), ileri: !!w?.navigationHistory.canGoForward(), yakin: w ? Math.round(w.getZoomFactor() * 100) : 100, wcId: w?.id });
+    if (this.ana) this.sakla(); }, 16); }
+  sakla(hemen) { durum.veri.alan = this.aktifAlan; durum.veri.sekmeler = this.sekmeler.filter(s => !/^chrome-extension:/.test(s.url)).map(({ id, url, ad, simge, alan, sabit }) => ({ id, url, ad, simge: simge?.length < 3000 ? simge : '', alan, sabit })); hemen ? durum.hemen() : durum.kaydet(); }
+
+  ac(url, { arka = false, yan = null, hazir = null, alan = this.aktifAlan, tembel = false } = {}) {
+    const s = { id: kimlik(), url: url || 'og://yeni', ad: '', simge: '', alan, sabit: false, yukleniyor: false, ses: false, sessiz: false, hata: null, view: null };
+    const i = yan ? this.sekmeler.indexOf(yan) + 1 : this.sekmeler.length; this.sekmeler.splice(i, 0, s);
+    if (hazir) this.kur(s, hazir); else if (!s.url.startsWith('og:') && !tembel) this.kur(s);
+    if (!arka) { this.sec(s.id); if (s.url === 'og://yeni') setTimeout(() => this.odak(), 60); } else this.yay();
+    return s;
+  }
+  odak() { this.win.webContents.focus(); this.gonder('odak'); }
+  kur(s, hazir) {
+    const v = hazir ? new WebContentsView(hazir) : new WebContentsView({ webPreferences: { session: this.ses, sandbox: true, contextIsolation: true, plugins: true, autoplayPolicy: 'user-gesture-required' } });
+    s.view = v; v.setBorderRadius(12); v.setBackgroundColor('#ffffff'); const w = v.webContents; wcSekme.set(w.id, { p: this, s }); const wid = w.id;
+    if (!this.gizli) uzantilar.addTab(w, this.win);
+    const iyi = f => (...a) => { if (!this.bitti && this.sekmeler.includes(s)) { f(...a); this.yay(); } };
+    w.on('page-title-updated', iyi((_e, t) => { s.ad = t; if (!this.gizli) { const g = gecmis.veri.at(-1); if (g?.u === s.url) { g.a = t; gecmis.kaydet(); } } }));
+    w.on('page-favicon-updated', iyi((_e, l) => { const k = l.find(x => /^(https?|data):/.test(x)); s.simge = ''; if (k?.startsWith('data:')) s.simge = k; else if (k) simgeAl(this.ses, k).then(d => { s.simge = d; this.yay(); }); }));
+    w.on('did-start-loading', iyi(() => { s.yukleniyor = true; })); w.on('did-stop-loading', iyi(() => { s.yukleniyor = false; }));
+    w.on('did-start-navigation', iyi(d => { if (!d.isMainFrame) return; if (!d.isSameDocument) { s.hata = null; s.engel = 0; s.okuma = false; }
+      /* başka bir sekmedeki program bu sekmeyi yeni bir adrese gönderdiyse öne getir (Chrome da böyle yapar) */
+      const b = d.initiator && [...wcSekme.values()].find(x => cw(x.s)?.mainFrame === d.initiator.top);
+      if (b && b.s !== s && b.p === this && this.aktif === b.s) this.sec(s.id); }));
+    const git = iyi(u => { s.url = u; if (!this.gizli && /^(https?|file):/.test(u)) { const g = gecmis.veri; if (g.at(-1)?.u !== u) g.push({ u, a: w.getTitle(), z: Date.now() }); if (g.length > 8000) g.splice(0, g.length - 8000); gecmis.kaydet(); } });
+    w.on('did-navigate', (_e, u) => git(u)); w.on('did-navigate-in-page', (_e, u, ana) => ana && git(u));
+    w.on('did-fail-load', iyi((_e, kod, ne, u, ana) => { if (!ana || kod === -3) return; s.url = u; s.hata = { kod, ne }; if (this.aktif === s) this.yerles(); }));
+    w.on('did-finish-load', iyi(() => this.yerles()));
+    w.on('render-process-gone', iyi((_e, d) => { if (d.reason !== 'clean-exit') { s.hata = { kod: 0, ne: 'cokme' }; this.yerles(); } }));
+    w.on('audio-state-changed', iyi(() => { s.ses = w.isCurrentlyAudible(); }));
+    w.on('zoom-changed', (_e, y) => this.yakinlas(y === 'in' ? .1 : -.1));
+    w.on('found-in-page', (_e, r) => this.gonder('bulundu', { n: r.matches, i: r.activeMatchOrdinal }));
+    w.on('focus', () => { if (this.ikiliGoster() && this.ikili.includes(s.id) && this.alanBilgi().aktif !== s.id) { this.alanBilgi().aktif = s.id; if (!this.gizli) uzantilar.selectTab(w); this.yay(); } });
+    w.on('enter-html-full-screen', () => { this.tam = true; this.yerles(); this.yay(); }); w.on('leave-html-full-screen', () => { this.tam = false; this.yerles(); this.yay(); });
+    w.on('input-event', (_e, i) => { if (/mouseDown|keyDown|rawKeyDown|touchStart/.test(i.type)) s.dokunma = Date.now(); });
+    w.on('before-input-event', (_e, i) => { if (i.type === 'keyDown') s.dokunma = Date.now(); });
+    w.on('will-prevent-unload', e => { if (0 === dialog.showMessageBoxSync(this.win, { type: 'question', message: 'Bu sayfadan çıkılsın mı?', detail: 'Kaydetmediğin değişiklikler kaybolabilir.', buttons: ['Çık', 'Sayfada kal'], cancelId: 1, defaultId: 1, noLink: true })) e.preventDefault(); });
+    w.on('will-navigate', e => { if (guvenliDis(e.url)) { e.preventDefault(); this.disAc(e.url); } });
+    w.on('login', (e, _d, bilgi, geri) => { e.preventDefault(); this.sor({ baslik: 'Oturum aç', metin: `${bilgi.host} kullanıcı adı ve parola istiyor.`, alanlar: [{ ad: 'Kullanıcı adı' }, { ad: 'Parola', gizli: true }], tamam: 'Oturum aç' }).then(c => c ? geri(c[0], c[1]) : geri()); });
+    w.on('context-menu', (_e, b) => this.sagTik(s, w, b));
+    w.setWindowOpenHandler(d => {
+      if (guvenliDis(d.url)) { this.disAc(d.url); return { action: 'deny' }; }
+      if (!/^(https?:|file:|about:blank|blob:|data:|chrome-extension:|$)/.test(d.url)) return { action: 'deny' };
+      const h = host(s.url), rahat = !/^https?:/.test(s.url) || /\.gov\.tr$/.test(h) || popupSerbest.has(h) || Date.now() - (s.dokunma || 0) < 6000;
+      if (!rahat) { this.gonder('popup', { h, url: d.url }); return { action: 'deny' }; }
+      const arka = d.disposition === 'background-tab';
+      return { action: 'allow', outlivesOpener: true, createWindow: o => { const y = this.ac(d.url || 'about:blank', { arka, yan: s, hazir: o, alan: s.alan }); y.acan = s.id; return y.view.webContents; } };
+    });
+    w.once('destroyed', () => { wcSekme.delete(wid); if (!this.bitti && this.sekmeler.includes(s)) this.sil(s); });
+    if (!hazir) w.loadURL(s.url).catch(() => {});
+  }
+  async disAc(u) { const c = await this.sor({ baslik: 'Başka programda aç', metin: `Sayfa, bilgisayarındaki bir programı açmak istiyor:\n${u.slice(0, 120)}`, tamam: 'Aç' }); if (c) shell.openExternal(u); }
+  sec(id) {
+    const s = this.bul(id); if (!s) return; if (s.alan !== this.aktifAlan) this.aktifAlan = s.alan; this.alanBilgi().aktif = id;
+    if (!s.view && !s.url.startsWith('og:')) this.kur(s);
+    if (cw(s) && !this.gizli) uzantilar.selectTab(cw(s));
+    this.gonder('bulKapat'); this.yerles(); if (!this.ustAcik) cw(s)?.focus(); this.yay();
+  }
+  ikiliGoster() { return !!this.ikili && this.ikili.every(i => this.bul(i)) && this.ikili.includes(this.alanBilgi().aktif); }
+  yerles() {
+    if (this.bitti) return; const c = this.win.contentView, a = this.alan, ikili = this.ikiliGoster(), gor = this.tam ? [this.alanBilgi().aktif] : ikili ? this.ikili : [this.alanBilgi().aktif];
+    if (ikili) for (const i of gor) { const s = this.bul(i); if (!s.view && !s.url.startsWith('og:')) this.kur(s); }
+    for (const s of this.sekmeler) if (s.view && (!gor.includes(s.id) || s.hata) && c.children.includes(s.view)) c.removeChildView(s.view);
+    const [gw, gh] = this.win.getContentSize(), sol = Math.round((a.width - 10) * this.oran);
+    gor.forEach((i, n) => { const s = this.bul(i); if (!s?.view || s.hata) return; if (!c.children.includes(s.view)) c.addChildView(s.view);
+      s.view.setBorderRadius(this.tam ? 0 : 12);
+      s.view.setBounds(this.tam ? { x: 0, y: 0, width: gw, height: gh } : gor.length === 1 ? a : n ? { x: a.x + sol + 10, y: a.y, width: a.width - sol - 10, height: a.height } : { x: a.x, y: a.y, width: sol, height: a.height }); });
+    this.ust.setBounds({ x: 0, y: 0, width: gw, height: gh }); if (this.ustAcik) c.addChildView(this.ust);
+  }
+  ustGoster(ne, v) { this.ustAcik = true; this.yerles(); this.ust.webContents.focus(); this.gonder('ust', { ne, v }); }
+  ustKapat() { if (this.sorular.size) return; this.ustAcik = false; if (this.win.contentView.children.includes(this.ust)) this.win.contentView.removeChildView(this.ust); (this.wc || this.win.webContents).focus(); }
+  sor(b) { return new Promise(r => { const no = kimlik(); this.sorular.set(no, r); this.ustGoster('soru', { ...b, no }); }); }
+  cevap(no, c) { const r = this.sorular.get(no); if (!r) return; this.sorular.delete(no); r(c); if (!this.sorular.size) this.ustKapat(); }
+  sil(s) {
+    const i = this.sekmeler.indexOf(s); if (i < 0) return; if (this.ikili?.includes(s.id)) this.ikili = null; if (!this.gizli && s.url !== 'og://yeni') this.kapanan.push({ url: s.url, alan: s.alan }); this.tam = false;
+    const l = this.sekmeler.filter(x => x.alan === s.alan), n = l.indexOf(s), a = this.alanlar.find(x => x.id === s.alan);
+    this.sekmeler.splice(i, 1); try { if (s.view) this.win.contentView.removeChildView(s.view); } catch {}
+    if (a.aktif === s.id) { const y = this.bul(s.acan) || l[n + 1] || l[n - 1]; a.aktif = y?.id || null; if (s.alan === this.aktifAlan) { if (y) this.sec(y.id); else this.ac('og://yeni'); } }
+    this.yay();
+  }
+  kapat(id) { const s = this.bul(id); if (!s) return; const w = cw(s); w ? w.close({ waitForBeforeUnload: true }) : this.sil(s); }
+  git(url, id) {
+    const s = id ? this.bul(id) : this.aktif; if (!s || !url) return; if (url.startsWith('og://')) { if (s.url.startsWith('og:') && !this.liste().some(x => x.url === url)) { s.url = url; s.ad = ''; return this.yay(); } const v = this.liste().find(x => x.url === url); return v ? this.sec(v.id) : this.ac(url); }
+    if (guvenliDis(url)) return this.disAc(url); if (!/^(https?|file|chrome-extension|view-source|about):/i.test(url)) return;
+    s.hata = null; s.url = url; if (!s.view) { s.ad = ''; this.kur(s); } else s.view.webContents.loadURL(url).catch(() => {}); this.sec(s.id);
+  }
+  yakinlas(d) { const w = this.wc; if (!w) return; w.setZoomFactor(d === 0 ? 1 : Math.min(4, Math.max(.3, +(w.getZoomFactor() + d).toFixed(2)))); this.yay(); }
+  sagTik(s, w, b) {
+    const m = [], ay = () => m.length && m.at(-1).type !== 'separator' && m.push({ type: 'separator' }), e = (label, click, o = {}) => m.push({ label, click, ...o });
+    if (b.linkURL && /^(https?|file):/.test(b.linkURL)) { e('Bağlantıyı yeni sekmede aç', () => this.ac(b.linkURL, { arka: true, yan: s })); e('Bağlantıyı yan yana aç', () => this.yanYana(this.ac(b.linkURL, { arka: true, yan: s }).id)); e('Bağlantıyı gizli pencerede aç', () => { const p = new Pencere({ gizli: true, bos: true }); p.ac(b.linkURL); }); e('Bağlantı adresini kopyala', () => clipboard.writeText(b.linkURL)); e('Bağlantıyı farklı kaydet', () => w.downloadURL(b.linkURL)); ay(); }
+    if (b.mediaType === 'image') { e('Resmi yeni sekmede aç', () => this.ac(b.srcURL, { yan: s })); e('Resmi kaydet', () => w.downloadURL(b.srcURL)); e('Resmi kopyala', () => w.copyImageAt(b.x, b.y)); ay(); }
+    if (b.mediaType === 'video') { e('Videoyu küçük pencerede izle', () => komut.pip(this)); ay(); }
+    if (b.isEditable) { e('Geri al', () => w.undo(), { enabled: b.editFlags.canUndo }); ay(); e('Kes', () => w.cut(), { enabled: b.editFlags.canCut }); }
+    if (b.selectionText || b.isEditable) e('Kopyala', () => w.copy(), { enabled: b.editFlags.canCopy });
+    if (b.isEditable) { e('Yapıştır', () => w.paste()); e('Biçimsiz yapıştır', () => w.pasteAndMatchStyle()); e('Tümünü seç', () => w.selectAll()); }
+    if (b.selectionText) { const t = b.selectionText.trim(); e(`${ARAMA[ayar.veri.motor][0]} ile ara: “${t.slice(0, 24)}${t.length > 24 ? '…' : ''}”`, () => this.ac((ARAMA[ayar.veri.motor])[1] + encodeURIComponent(t), { yan: s })); } ay();
+    if (!m.length) { e('Geri', () => w.navigationHistory.goBack(), { enabled: w.navigationHistory.canGoBack() }); e('İleri', () => w.navigationHistory.goForward(), { enabled: w.navigationHistory.canGoForward() }); e('Yenile', () => w.reload()); ay(); e('Okuma modu', () => komut.okuma(this)); e('Yazdır…', () => w.print()); e('PDF olarak kaydet', () => komut.pdf(this)); e('Ekran görüntüsü al', () => komut.goruntu(this)); ay(); }
+    if (!this.gizli) { const u = uzantilar.getContextMenuItems(w, b); if (u.length) { m.push(...u); ay(); } }
+    e('Sayfayı incele', () => w.inspectElement(b.x, b.y)); Menu.buildFromTemplate(m).popup({ window: this.win });
+  }
+  yanYana(id) { const a = this.alanBilgi().aktif; if (this.ikiliGoster()) { this.ikili = null; } else { let d = id && id !== a ? id : this.liste().find(s => s.id !== a)?.id; if (!d) d = this.ac('og://yeni', { arka: true }).id; this.ikili = [a, d]; } this.yerles(); this.yay(); }
+}
+
+async function simgeAl(o, u) { try { const r = await o.fetch(u); if (!r.ok) return ''; const b = Buffer.from(await r.arrayBuffer()), t = (r.headers.get('content-type') || 'image/x-icon').split(';')[0]; if (!/^image\//.test(t) && !/icon|octet/.test(t)) return '';
+  const n = nativeImage.createFromBuffer(b); if (!n.isEmpty()) return n.resize({ width: 32, height: 32, quality: 'best' }).toDataURL(); return b.length < 60000 ? `data:${/^image\//.test(t) ? t : 'image/x-icon'};base64,${b.toString('base64')}` : ''; } catch { return ''; } }
+const kimden = w => { const x = wcSekme.get(w?.id); if (x) return x.p; return [...pencereler].find(p => p.win.webContents === w || p.ust.webContents === w) || onde(); };
+const onde = () => [...pencereler].find(p => p.win.isFocused()) || [...pencereler].find(p => p.ana) || [...pencereler][0];
+
+/* ---- oturum: izinler, indirme, reklam engelleme ---- */
+const IZIN = { media: 'kamera veya mikrofonu kullanmak', geolocation: 'konumunu bilmek', notifications: 'bildirim göndermek', 'clipboard-read': 'panodaki metni okumak', midi: 'MIDI aygıtlarını kullanmak', fileSystem: 'bilgisayarındaki bir dosya ya da klasörle çalışmak', 'display-capture': 'ekranını paylaşmak' };
+const SERBEST = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'keyboardLock', 'background-sync']);
+const koken = u => { try { const x = new URL(u); return x.protocol === 'file:' ? 'file://' : x.origin; } catch { return ''; } };
+function oturumKur(o, gizli) {
+  o.setUserAgent(app.userAgentFallback, 'tr-TR,tr,en-US,en');
+  o.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'preload-sayfa.js') });
+  o.setPermissionCheckHandler((_w, izin, k) => SERBEST.has(izin) || /^chrome-extension:/.test(k || '') || ayar.veri.izinler[koken(k) + '|' + izin] === true);
+  o.setPermissionRequestHandler(async (w, izin, geri, d) => {
+    const k = koken(d.requestingUrl || w?.getURL()); if (SERBEST.has(izin) || /^chrome-extension:/.test(d.requestingUrl || '')) return geri(true);
+    const a = k + '|' + izin; if (!IZIN[izin] || !k) return geri(false); if (!gizli && a in ayar.veri.izinler) return geri(ayar.veri.izinler[a]);
+    const c = await kimden(w).sor({ baslik: 'İzin istiyor', metin: `${k === 'file://' ? 'Bilgisayarındaki program' : host(k)}, ${IZIN[izin]} istiyor.`, tamam: 'İzin ver', vazgec: 'İzin verme' });
+    if (!gizli) { ayar.veri.izinler[a] = !!c; ayar.kaydet(); yayOrtak(); } geri(!!c);
+  });
+  o.on('will-download', (_e, oge, w) => {
+    const ad = oge.getFilename().replace(/[<>:"/\\|?*\x00-\x1f]/g, '_') || 'indirilen'; const dizin = app.getPath('downloads'), { name, ext } = path.parse(ad);
+    if (!ayar.veri.indirmeSor) { let y = path.join(dizin, ad), n = 1; while (fs.existsSync(y) || indirmeler.some(i => i.yol === y && i.durum === 'suruyor')) y = path.join(dizin, `${name} (${n++})${ext}`); oge.setSavePath(y); } else oge.setSaveDialogOptions({ defaultPath: path.join(dizin, ad) });
+    const k = { id: kimlik(), ad, yol: oge.getSavePath(), alinan: 0, toplam: oge.getTotalBytes(), durum: 'suruyor', z: Date.now(), oge }; indirmeler.unshift(k); indirmeler.length > 60 && indirmeler.pop(); let son = 0;
+    oge.on('updated', (_x, d) => { k.alinan = oge.getReceivedBytes(); k.toplam = oge.getTotalBytes(); k.durum = d === 'interrupted' ? 'kesildi' : oge.isPaused() ? 'durdu' : 'suruyor'; if (Date.now() - son > 250) { son = Date.now(); yayOrtak(); } });
+    oge.once('done', (_x, d) => { k.yol = oge.getSavePath(); k.ad = path.basename(k.yol) || k.ad; k.alinan = oge.getReceivedBytes(); k.durum = d === 'completed' ? 'bitti' : d === 'cancelled' ? 'iptal' : 'kesildi'; k.oge = null; yayOrtak(); if (k.durum === 'bitti') yayin('bildir', { metin: `${k.ad} indi`, is: ['indirmeAc', k.id], dugme: 'Aç' }); });
+    const x = wcSekme.get(w?.id); if (x && (!cw(x.s)?.getURL() || x.s.url === oge.getURL())) setTimeout(() => x.p.kapat(x.s.id), 300);
+    yayOrtak(); setTimeout(() => k.durum === 'suruyor' && yayin('bildir', { metin: `${ad} iniyor` }), 900);
+  });
+  o.webRequest.onBeforeRequest({ urls: ['<all_urls>'] }, (d, geri) => {
+    const x = wcSekme.get(d.webContentsId); if (!blocker || !ayar.veri.engelle || d.resourceType === 'mainFrame' || !x || serbestMi(x.s.url)) return geri({});
+    blocker.onBeforeRequest(d, c => { if (c.cancel || c.redirectURL) { x.s.engel = (x.s.engel || 0) + 1; x.p.yay(); } geri(c); });
+  });
+  o.setSpellCheckerEnabled(false);
+}
+const serbestMi = u => !/^https?:/.test(u) || /(^|\.)gov\.tr$/.test(host(u)) || ayar.veri.engelSerbest.includes(host(u));
+async function engelleyiciKur() {
+  const y = V('engel.bin'), oku = f => ElectronBlocker.deserialize(new Uint8Array(fs.readFileSync(f)));
+  for (const f of [y, path.join(KAYNAK, 'assets/engel.bin')]) try { blocker = oku(f); break; } catch {}
+  if (blocker) { ipcMain.handle('@ghostery/adblocker/inject-cosmetic-filters', (e, u, m) => { const x = wcSekme.get(e.sender.id); if (ayar.veri.engelle && x && !serbestMi(x.s.url)) return blocker.onInjectCosmeticFilters(e, u, m); });
+    ipcMain.handle('@ghostery/adblocker/is-mutation-observer-enabled', e => { const x = wcSekme.get(e.sender.id); return !!(ayar.veri.engelle && x && !serbestMi(x.s.url)); });
+    ses.registerPreloadScript({ type: 'frame', filePath: require.resolve('@ghostery/adblocker-electron-preload') }); }
+  try { if (!DENEME && (!fs.existsSync(y) || Date.now() - fs.statSync(y).mtimeMs > 4 * 864e5)) { const b = await ElectronBlocker.fromPrebuiltAdsAndTracking(net.fetch); fs.writeFileSync(y, b.serialize()); blocker = b; } } catch (h) { console.log('engel listesi güncellenemedi', h.message); }
+}
+
+/* ---- arayüzden gelen komutlar ---- */
+const komut = {
+  alan(p, a) { p.alan = Object.fromEntries(['x', 'y', 'width', 'height'].map(k => [k, Math.max(0, Math.round(+a[k] || 0))])); p.yerles(); },
+  renk(p, r, koyu) { if (process.platform === 'win32' && /^#[\da-f]{6}$/i.test(r)) p.win.setTitleBarOverlay({ color: r, symbolColor: koyu ? '#ffffff' : '#101418', height: 47 }); },
+  yeni(p) { p.ac('og://yeni'); }, ac(p, u, o) { p.ac(coz(u, ayar.veri.motor), { arka: !!o?.arka }); }, git(p, m, id) { p.git(coz(m, ayar.veri.motor), id); }, sec(p, id) { p.sec(id); }, kapat(p, id) { p.kapat(id || p.aktif?.id); },
+  geri(p) { p.wc?.navigationHistory.goBack(); }, ileri(p) { p.wc?.navigationHistory.goForward(); }, dur(p) { p.wc?.stop(); },
+  yenile(p, tam) { const s = p.aktif; if (!s?.view) return; if (s.hata) { s.hata = null; p.yerles(); s.view.webContents.loadURL(s.url).catch(() => {}); } else tam ? p.wc.reloadIgnoringCache() : p.wc.reload(); },
+  geriAc(p) { const k = p.kapanan.pop(); if (k) { if (p.alanlar.some(a => a.id === k.alan)) p.aktifAlan = k.alan; p.ac(k.url); } },
+  kutu(p, v) { p.ustGoster('kutu', { metin: v ?? '' }); }, menu(p) { p.ustGoster('menu'); }, ustKapat(p) { p.ustKapat(); }, cevap(p, no, c) { p.cevap(no, c); },
+  tasi(p, id, once) { const s = p.bul(id); if (!s) return; p.sekmeler.splice(p.sekmeler.indexOf(s), 1); const i = once ? p.sekmeler.findIndex(x => x.id === once) : -1; p.sekmeler.splice(i < 0 ? p.sekmeler.length : i, 0, s); p.yay(); },
+  alanSec(p, id) { if (!p.alanlar.some(a => a.id === id)) return; p.aktifAlan = id; const a = p.alanBilgi(); const s = p.bul(a.aktif) || p.liste()[0]; s ? p.sec(s.id) : p.ac('og://yeni'); },
+  async alanEkle(p) { const c = await p.sor({ baslik: 'Yeni alan', metin: 'Sekmelerini ayrı bir başlık altında topla.', alanlar: [{ ad: 'Alan adı' }], tamam: 'Ekle' }); if (c?.[0]?.trim() && p.ana) { const a = { id: kimlik(), ad: c[0].trim().slice(0, 24), aktif: null }; p.alanlar.push(a); komut.alanSec(p, a.id); } },
+  alanMenu(p, id) { const a = p.alanlar.find(x => x.id === id); if (!a || !p.ana) return; Menu.buildFromTemplate([{ label: 'Adını değiştir', click: async () => { const c = await p.sor({ baslik: 'Alanın adı', alanlar: [{ ad: 'Alan adı', deger: a.ad }], tamam: 'Kaydet' }); if (c?.[0]?.trim()) { a.ad = c[0].trim().slice(0, 24); p.yay(); } } }, { label: 'Alanı ve sekmelerini kaldır', enabled: p.alanlar.length > 1, click: async () => { const n = p.sekmeler.filter(s => s.alan === id).length; if (n && !await p.sor({ baslik: `${a.ad} kaldırılsın mı?`, metin: `İçindeki ${n} sekme de kapanır.`, tamam: 'Kaldır' })) return; if (p.aktifAlan === id) komut.alanSec(p, p.alanlar.find(x => x.id !== id).id); for (const s of p.sekmeler.filter(x => x.alan === id)) { p.sekmeler.splice(p.sekmeler.indexOf(s), 1); cw(s)?.close(); } p.alanlar.splice(p.alanlar.indexOf(a), 1); p.yay(); } }]).popup({ window: p.win }); },
+  sekmeMenu(p, id) { const s = p.bul(id); if (!s) return; const web = !s.url.startsWith('og:');
+    Menu.buildFromTemplate([{ label: s.sabit ? 'Sabitlemeyi kaldır' : 'Sabitle', click: () => { s.sabit = !s.sabit; p.yay(); } }, { label: 'Çoğalt', click: () => p.ac(s.url, { yan: s }) }, { label: s.sessiz ? 'Sesi aç' : 'Sesi kapat', enabled: !!s.view, click: () => { s.sessiz = !s.sessiz; s.view.webContents.setAudioMuted(s.sessiz); p.yay(); } }, { label: p.ikiliGoster() ? 'Yan yana görünümü kapat' : 'Yan yana göster', click: () => p.yanYana(id) }, { label: 'Programlarıma ekle', enabled: web, click: () => komut.programKaydet(p, s.ad || host(s.url), s.url) },
+      ...(p.alanlar.length > 1 ? [{ label: 'Alana taşı', submenu: p.alanlar.filter(a => a.id !== s.alan).map(a => ({ label: a.ad, click: () => { const e = p.alanlar.find(x => x.id === s.alan); s.alan = a.id; if (e.aktif === s.id) { const y = p.sekmeler.find(x => x.alan === e.id); e.aktif = null; if (e.id === p.aktifAlan) y ? p.sec(y.id) : p.ac('og://yeni'); } p.yay(); } })) }] : []), { type: 'separator' },
+      { label: 'Kapat', click: () => p.kapat(id) }, { label: 'Diğerlerini kapat', click: () => p.liste().filter(x => x !== s && !x.sabit).forEach(x => p.kapat(x.id)) }]).popup({ window: p.win }); },
+  yanYana(p, id) { p.yanYana(id); }, oran(p, o) { p.oran = Math.min(.8, Math.max(.2, +o || .5)); p.yerles(); p.yay(); },
+  yakin(p, d) { p.yakinlas(+d); }, bul(p, t, ileri, sonraki) { t ? p.wc?.findInPage(t, { forward: ileri !== false, findNext: !sonraki }) : p.wc?.stopFindInPage('clearSelection'); }, bulAc(p) { if (p.wc) { p.win.webContents.focus(); p.gonder('bulAc'); } }, bulBitti(p) { p.wc?.stopFindInPage('keepSelection'); p.wc?.focus(); },
+  yazdir(p) { p.wc?.print(); }, tamEkran(p) { p.win.setFullScreen(!p.win.isFullScreen()); }, arac(p) { p.wc?.toggleDevTools(); }, yeniPencere() { new Pencere(); }, gizliPencere() { new Pencere({ gizli: true }); },
+  async pdf(p) { const w = p.wc; if (!w) return; const r = await dialog.showSaveDialog(p.win, { defaultPath: path.join(app.getPath('documents'), dosyaAdi(p.aktif.ad) + '.pdf'), filters: [{ name: 'PDF', extensions: ['pdf'] }] }); if (r.canceled) return; fs.writeFileSync(r.filePath, await w.printToPDF({ printBackground: true, preferCSSPageSize: true })); p.gonder('bildir', { metin: 'PDF kaydedildi' }); },
+  async goruntu(p) { const w = p.wc; if (!w) return; const g = await w.capturePage(), y = path.join(app.getPath('pictures'), `${dosyaAdi(p.aktif.ad)} ${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.png`); fs.writeFileSync(y, g.toPNG()); clipboard.writeImage(g); p.gonder('bildir', { metin: 'Ekran görüntüsü Resimler klasörüne kaydedildi, panoya da kopyalandı' }); },
+  async pip(p) { const r = await p.wc?.executeJavaScript(`(async()=>{const v=[...document.querySelectorAll('video')].filter(v=>v.readyState>1).sort((a,b)=>b.clientWidth-a.clientWidth)[0];if(!v)return 0;if(document.pictureInPictureElement)await document.exitPictureInPicture();else{v.disablePictureInPicture=false;await v.requestPictureInPicture()}return 1})()`, true).catch(() => 0); if (!r) p.gonder('bildir', { metin: 'Bu sayfada oynayan video bulamadım' }); },
+  async okuma(p) { const s = p.aktif, w = p.wc; if (!w) return; const R = fs.readFileSync(require.resolve('@mozilla/readability/Readability.js'), 'utf8').replace(/if \(typeof module[\s\S]*$/, ''), J = fs.readFileSync(path.join(__dirname, 'okuma.js'), 'utf8');
+    const c = await w.executeJavaScriptInIsolatedWorld(991, [{ code: `(()=>{${R}\n${J}})()` }]).catch(() => 'yok'); s.okuma = c === 'acik'; if (c === 'yok') p.gonder('bildir', { metin: 'Bu sayfada okunacak bir yazı bulamadım' }); p.yay(); },
+  cevir(p) { const s = p.aktif; if (/^https?:/.test(s?.url || '')) p.ac('https://translate.google.com/translate?sl=auto&tl=tr&u=' + encodeURIComponent(s.url), { yan: s }); },
+  yildiz(p) { const s = p.aktif; if (!s || s.url.startsWith('og:')) return; const i = yerimi.veri.findIndex(y => y.u === s.url); if (i >= 0) yerimi.veri.splice(i, 1); else yerimi.veri.unshift({ u: s.url, a: s.ad || host(s.url), s: s.simge?.length < 6000 ? s.simge : '' }); yerimi.kaydet(); yayOrtak(); },
+  yerimiSil(p, u) { yerimi.veri = yerimi.veri.filter(y => y.u !== u); yerimi.kaydet(); yayOrtak(); },
+  programAc(p, id) { const g = program.veri.find(x => x.id === id); if (!g) return; const ayni = u => u && (/^file:/.test(g.url) ? u.split('#')[0] === g.url : host(u) === host(g.url)); const v = p.sekmeler.find(s => ayni(s.url)); if (v) return p.sec(v.id); p.aktif?.url === 'og://yeni' ? p.git(g.url) : p.ac(g.url); },
+  programKaydet(p, ad, u) { u = coz(u); if (!u || program.veri.some(x => x.url === u)) return; program.veri.push({ id: kimlik(), ad: String(ad).slice(0, 40), url: u }); program.kaydet(); yayOrtak(); p.gonder('bildir', { metin: 'Programlarıma eklendi' }); },
+  async programDosya(p, id) { const r = await dialog.showOpenDialog(p.win, { title: 'Program dosyasını seç', filters: [{ name: 'HTML programı', extensions: ['html', 'htm'] }], properties: ['openFile'] }); if (r.canceled) return; const u = pathToFileURL(r.filePaths[0]).href, g = program.veri.find(x => x.id === id); if (g) { g.url = u; program.kaydet(); yayOrtak(); p.gonder('bildir', { metin: `${g.ad} yeni dosyaya bağlandı` }); } else komut.programKaydet(p, path.parse(r.filePaths[0]).name, u); },
+  async programAdres(p) { const c = await p.sor({ baslik: 'Site ekle', alanlar: [{ ad: 'Ad' }, { ad: 'Adres' }], tamam: 'Ekle' }); if (c?.[0]?.trim() && c[1]?.trim()) komut.programKaydet(p, c[0].trim(), c[1]); },
+  programMenu(p, id) { const g = program.veri.find(x => x.id === id); if (!g) return Menu.buildFromTemplate([{ label: 'HTML programı seç…', click: () => komut.programDosya(p) }, { label: 'Site adresi ekle…', click: () => komut.programAdres(p) }]).popup({ window: p.win });
+    Menu.buildFromTemplate([{ label: 'Aç', click: () => komut.programAc(p, id) }, { label: 'Adını değiştir', click: async () => { const c = await p.sor({ baslik: 'Programın adı', alanlar: [{ ad: 'Ad', deger: g.ad }], tamam: 'Kaydet' }); if (c?.[0]?.trim()) { g.ad = c[0].trim().slice(0, 40); program.kaydet(); yayOrtak(); } } }, { label: 'Yeni sürüm dosyasını seç…', visible: g.url.startsWith('file:'), click: () => komut.programDosya(p, id) }, { type: 'separator' }, { label: 'Listeden kaldır', click: () => { program.veri.splice(program.veri.indexOf(g), 1); program.kaydet(); yayOrtak(); } }]).popup({ window: p.win }); },
+  indirmeAc(p, id) { const i = indirmeler.find(x => x.id === id); if (i?.durum !== 'bitti') return; if (/\.(html?|pdf)$/i.test(i.yol)) p.ac(pathToFileURL(i.yol).href); else shell.openPath(i.yol); },
+  indirmeGoster(p, id) { const i = indirmeler.find(x => x.id === id); if (i) shell.showItemInFolder(i.yol); }, indirmeDurdur(p, id) { const o = indirmeler.find(x => x.id === id)?.oge; if (o) o.isPaused() ? o.resume() : o.pause(); }, indirmeIptal(p, id) { indirmeler.find(x => x.id === id)?.oge?.cancel(); },
+  gecmisSil(p, z) { gecmis.veri = z ? gecmis.veri.filter(g => g.z !== z) : []; gecmis.kaydet(); p.gonder('gecmis'); },
+  async veriSil(p) { if (!await p.sor({ baslik: 'Tarama verileri silinsin mi?', metin: 'Geçmiş, önbellek ve çerezler silinir, açık oturumların kapanır. Yer imlerin, programların ve programların kendi kayıtları kalır.', tamam: 'Sil' })) return; gecmis.veri = []; gecmis.hemen(); await ses.clearCache(); await ses.clearStorageData({ storages: ['cookies', 'cachestorage', 'shadercache'] }); p.gonder('gecmis'); p.gonder('bildir', { metin: 'Tarama verileri silindi' }); },
+  ayarla(p, k, v) { const t = { motor: x => x in ARAMA, tema: x => /^[a-z]{2,12}$/.test(x), engelle: x => typeof x === 'boolean', dar: x => typeof x === 'boolean', ilk: x => typeof x === 'boolean', indirmeSor: x => typeof x === 'boolean' }; if (!t[k]?.(v)) return; ayar.veri[k] = v; ayar.kaydet(); yayOrtak(); },
+  izinSil(p, a) { delete ayar.veri.izinler[a]; ayar.kaydet(); yayOrtak(); },
+  siteEngel(p) { const h = host(p.aktif?.url || ''); if (!h) return; const l = ayar.veri.engelSerbest, i = l.indexOf(h); i < 0 ? l.push(h) : l.splice(i, 1); ayar.kaydet(); yayOrtak(); p.wc?.reload(); },
+  sertifika(p) { const s = p.aktif; if (!s?.hata) return; sertifikaSerbest.add(host(s.url)); komut.yenile(p); }, http(p) { const s = p.aktif; if (s?.hata) p.git(s.url.replace(/^https:/, 'http:')); }, popupAc(p, v) { popupSerbest.add(v.h); if (/^https?:/.test(v.url)) p.ac(v.url); },
+  uzantiDurum(p, id, acik) { const l = ayar.veri.kapaliUzanti, i = l.indexOf(id); if (acik && i >= 0) { l.splice(i, 1); const y = uzantiYol.get(id); if (y) ses.extensions.loadExtension(y).catch(() => {}).then(() => yayin('uzanti')); } else if (!acik && i < 0) { l.push(id); ses.extensions.removeExtension(id); yayin('uzanti'); } ayar.kaydet(); },
+  async uzantiKaldir(p, id) { const u = uzantiBilgi.get(id); if (!await p.sor({ baslik: 'Eklenti kaldırılsın mı?', metin: u?.ad, tamam: 'Kaldır' })) return; if (u?.magaza) await uninstallExtension(id, { session: ses }).catch(() => {}); else ses.extensions.removeExtension(id); uzantiBilgi.delete(id); uzantiYol.delete(id); ayar.veri.kapaliUzanti = ayar.veri.kapaliUzanti.filter(x => x !== id); acikUzanti.veri = acikUzanti.veri.filter(y => y !== u?.yol); acikUzanti.kaydet(); ayar.kaydet(); yayin('uzanti'); },
+  uzantiAyar(p, id) { const u = uzantiBilgi.get(id); if (u?.secenek) p.ac(`chrome-extension://${id}/${u.secenek}`); },
+  async uzantiKlasor(p) { const r = await dialog.showOpenDialog(p.win, { title: 'Eklenti klasörünü seç', properties: ['openDirectory'] }); if (r.canceled) return; try { await ses.extensions.loadExtension(r.filePaths[0]); acikUzanti.veri.push(r.filePaths[0]); acikUzanti.kaydet(); } catch (h) { p.gonder('bildir', { metin: 'Bu klasörde çalışan bir eklenti yok' }); } yayin('uzanti'); },
+  async aktar(p, id) { const k = tarayicilar().find(t => t.id === id); if (!k) return; let n = 0; const gez = d => { if (d?.type === 'url' && /^https?:/.test(d.url) && !yerimi.veri.some(y => y.u === d.url)) { yerimi.veri.push({ u: d.url, a: d.name || host(d.url), s: '' }); n++; } (d?.children || []).forEach(gez); }; try { Object.values(JSON.parse(fs.readFileSync(k.yol, 'utf8')).roots).forEach(gez); } catch {} yerimi.kaydet(); yayOrtak(); p.gonder('bildir', { metin: `${k.ad}: ${n} yer imi alındı` }); },
+  async aktarDosya(p) { const r = await dialog.showOpenDialog(p.win, { title: 'Yer imi dosyası', filters: [{ name: 'Yer imleri (HTML)', extensions: ['html', 'htm'] }] }); if (r.canceled) return; let n = 0; const T = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }, c = t => t.replace(/&(amp|lt|gt|quot|#39);/g, (_, k) => T[k]); for (const m of fs.readFileSync(r.filePaths[0], 'utf8').matchAll(/<a[^>]*href="(https?:[^"]+)"[^>]*>([^<]*)/gi)) { const u = c(m[1]); if (!yerimi.veri.some(y => y.u === u)) { yerimi.veri.push({ u, a: c(m[2]) || host(u), s: '' }); n++; } } yerimi.kaydet(); yayOrtak(); p.gonder('bildir', { metin: `${n} yer imi alındı` }); },
+  varsayilan() { app.setAsDefaultProtocolClient('http'); app.setAsDefaultProtocolClient('https'); if (process.platform === 'win32') shell.openExternal('ms-settings:defaultapps'); },
+  guncelle(p) { guncelBak(p); }, yenidenBaslat() { if (guncel.durum === 'hazir') require('electron-updater').autoUpdater.quitAndInstall(true, true); }
+};
+const dosyaAdi = t => (t || 'sayfa').replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'sayfa';
+const tarayicilar = () => { const L = process.env.LOCALAPPDATA || '', R = process.env.APPDATA || ''; return [['chrome', 'Chrome', L, 'Google/Chrome/User Data/Default'], ['edge', 'Edge', L, 'Microsoft/Edge/User Data/Default'], ['brave', 'Brave', L, 'BraveSoftware/Brave-Browser/User Data/Default'], ['vivaldi', 'Vivaldi', L, 'Vivaldi/User Data/Default'], ['opera', 'Opera', R, 'Opera Software/Opera Stable/Default'], ['yandex', 'Yandex', L, 'Yandex/YandexBrowser/User Data/Default']].map(([id, ad, k, y]) => ({ id, ad, yol: path.join(k, y, 'Bookmarks') })).filter(t => { try { return fs.existsSync(t.yol); } catch { return false; } }); };
+const uzantiYol = new Map(), uzantiBilgi = new Map(), acikUzanti = new Kayit(V('uzantilar.json'), []); let dysId = null;
+const sorgu = {
+  baslangic: p => { p.yay(); return ortak(); },
+  gecmis: (p, t) => { t = tr(t); return gecmis.veri.filter(g => !t || tr(g.a + ' ' + g.u).includes(t)).slice(-400).reverse(); },
+  sik: () => { const m = new Map(); for (const g of gecmis.veri) { const h = host(g.u); if (!h || /^file/.test(g.u)) continue; const x = m.get(h) || { h, a: g.a, u: new URL(g.u).origin, n: 0 }; x.n++; m.set(h, x); } return [...m.values()].sort((a, b) => b.n - a.n).slice(0, 8); },
+  uzantilar: () => [...uzantiBilgi.values()].map(u => ({ ...u, acik: !ayar.veri.kapaliUzanti.includes(u.id) })),
+  tarayicilar: () => tarayicilar().map(({ id, ad }) => ({ id, ad })),
+  oneri(p, m) {
+    const t = tr(m.trim()), o = [], var_ = new Set(), ek = x => { if (!var_.has(x.u || x.id)) { var_.add(x.u || x.id); o.push(x); } }, uy = (...a) => t.split(/\s+/).every(k => a.some(x => tr(x || '').includes(k)));
+    if (!t) { for (const g of program.veri.slice(0, 6)) ek({ tur: 'program', id: g.id, a: g.ad, u: g.url }); for (const s of p.sekmeler.filter(s => s !== p.aktif && !s.url.startsWith('og:')).slice(-5)) ek({ tur: 'sekme', id: s.id, a: s.ad, u: s.url, s: s.simge }); return o; }
+    const y = coz(m, ayar.veri.motor), arama = y.startsWith(ARAMA[ayar.veri.motor][1]); if (!arama) ek({ tur: 'adres', a: m, u: y });
+    for (const g of program.veri) if (uy(g.ad, host(g.url))) ek({ tur: 'program', id: g.id, a: g.ad, u: g.url });
+    for (const s of p.sekmeler) if (s !== p.aktif && !s.url.startsWith('og:') && uy(s.ad, s.url)) ek({ tur: 'sekme', id: s.id, a: s.ad, u: s.url, s: s.simge });
+    if (arama) ek({ tur: 'ara', a: m, u: y, motor: ARAMA[ayar.veri.motor][0] });
+    for (const g of yerimi.veri) if (o.length < 10 && uy(g.a, g.u)) ek({ tur: 'yerimi', a: g.a, u: g.u, s: g.s });
+    if (!p.gizli) { const say = new Map(); for (let i = gecmis.veri.length - 1; i >= 0; i--) { const g = gecmis.veri[i]; if (uy(g.a, g.u)) { const x = say.get(g.u) || { ...g, n: 0 }; x.n++; say.set(g.u, x); } if (say.size > 80) break; } for (const g of [...say.values()].sort((a, b) => b.n - a.n)) if (o.length < 11) ek({ tur: 'gecmis', a: g.a || g.u, u: g.u }); }
+    return o.slice(0, 11);
+  }
+};
+const tr = t => String(t || '').toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ç/g, 'c').replace(/ö/g, 'o').replace(/ü/g, 'u');
+const yetkili = e => [...pencereler].find(p => (p.win.webContents === e.sender || p.ust.webContents === e.sender) && e.senderFrame === e.sender.mainFrame);
+ipcMain.on('og:yap', (e, ad, a) => { const p = yetkili(e); if (p && Object.hasOwn(komut, ad)) Promise.resolve(komut[ad](p, ...a)).catch(h => console.error(ad, h.message)); });
+ipcMain.handle('og:al', (e, ad, a) => { const p = yetkili(e); return p && Object.hasOwn(sorgu, ad) ? sorgu[ad](p, ...a) : null; });
+ipcMain.on('og:prompt', (e, m, d) => { const x = wcSekme.get(e.sender.id); if (!x) { e.returnValue = null; return; } x.p.sor({ baslik: x.s.url.startsWith('file:') ? 'Program soruyor' : host(x.s.url) + ' soruyor', metin: String(m), alanlar: [{ ad: '', deger: String(d) }], tamam: 'Tamam' }).then(c => { e.returnValue = c ? c[0] : null; }); });
+
+app.on('certificate-error', (e, _w, u, _h, _c, geri) => { if (sertifikaSerbest.has(host(u))) { e.preventDefault(); geri(true); } else geri(false); });
+app.on('select-client-certificate', (e, w, u, liste, geri) => { e.preventDefault(); if (!liste.length) return geri(); const i = dialog.showMessageBoxSync(kimden(w).win, { message: `${host(u) || u} için sertifika seç`, buttons: [...liste.slice(0, 6).map(c => `${c.subjectName} (${c.issuerName})`), 'Vazgeç'], cancelId: Math.min(liste.length, 6), noLink: true }); geri(liste.slice(0, 6)[i]); });
+app.on('web-contents-created', (_e, w) => w.on('will-attach-webview', e => e.preventDefault()));
+
+function guncelBak(p) {
+  if (!app.isPackaged) return; const { autoUpdater: g } = require('electron-updater'); const de = (d, x = {}) => { guncel = { durum: d, ...x }; yayOrtak(); };
+  if (!guncelBak.kurulu) { guncelBak.kurulu = true; g.autoDownload = true; g.on('checking-for-update', () => de('bakiliyor')); g.on('update-available', i => de('iniyor', { s: i.version })); g.on('update-not-available', () => de('son')); g.on('update-downloaded', i => de('hazir', { s: i.version })); g.on('error', () => de('hata')); }
+  g.checkForUpdates().catch(() => de('hata'));
+}
+const K = (accelerator, label, f) => ({ label, accelerator, click: () => { const p = onde(); if (p && !p.sorular.size) f(p); } });
+function kisayollar() {
+  Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: 'OG', submenu: [K('Ctrl+T', 'Yeni sekme', p => komut.yeni(p)), K('Ctrl+N', 'Yeni pencere', () => komut.yeniPencere()), K('Ctrl+Shift+N', 'Gizli pencere', () => komut.gizliPencere()), K('Ctrl+W', 'Sekmeyi kapat', p => komut.kapat(p)), K('Ctrl+F4', 'Kapat', p => komut.kapat(p)), K('Ctrl+Shift+T', 'Kapananı aç', p => komut.geriAc(p)),
+    K('Ctrl+L', 'Adres', p => komut.kutu(p, p.aktif?.url.startsWith('og:') ? '' : p.aktif?.url)), K('Ctrl+K', 'Ara', p => komut.kutu(p, '')), K('F6', 'Adres', p => komut.kutu(p, p.aktif?.url)), K('Ctrl+R', 'Yenile', p => komut.yenile(p)), K('F5', 'Yenile', p => komut.yenile(p)), K('Ctrl+Shift+R', 'Tam yenile', p => komut.yenile(p, true)), K('Alt+Left', 'Geri', p => komut.geri(p)), K('Alt+Right', 'İleri', p => komut.ileri(p)),
+    K('Ctrl+F', 'Bul', p => komut.bulAc(p)), K('Ctrl+P', 'Yazdır', p => komut.yazdir(p)), K('Ctrl+D', 'Yer imi', p => komut.yildiz(p)), K('Ctrl+H', 'Geçmiş', p => p.git('og://gecmis')), K('Ctrl+J', 'İndirilenler', p => p.git('og://indirilenler')), K('Ctrl+Plus', 'Yakınlaştır', p => komut.yakin(p, .1)), K('Ctrl+=', 'Yakınlaştır', p => komut.yakin(p, .1)), K('Ctrl+-', 'Uzaklaştır', p => komut.yakin(p, -.1)), K('Ctrl+0', 'Sıfırla', p => komut.yakin(p, 0)),
+    K('F11', 'Tam ekran', p => komut.tamEkran(p)), K('F12', 'Geliştirici', p => komut.arac(p)), K('Ctrl+Shift+I', 'Geliştirici', p => komut.arac(p)), K('Ctrl+B', 'Yan çubuk', () => komut.ayarla(null, 'dar', !ayar.veri.dar)), K('Ctrl+E', 'Yan yana', p => p.yanYana()), K('F9', 'Okuma modu', p => komut.okuma(p)),
+    ...[['Ctrl+Tab', 1], ['Ctrl+Shift+Tab', -1], ['Ctrl+PageDown', 1], ['Ctrl+PageUp', -1]].map(([k, y]) => K(k, 'Sekme', p => { const l = p.liste(), i = l.indexOf(p.aktif); if (l.length) p.sec(l[(i + y + l.length) % l.length].id); })), ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => K('Ctrl+' + n, 'Sekme ' + n, p => { const l = p.liste(), s = n === 9 ? l.at(-1) : l[n - 1]; if (s) p.sec(s.id); }))] },
+    { label: 'Düzen', submenu: [{ role: 'undo' }, { role: 'redo' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle' }, { role: 'selectAll' }] }]));
+}
+const adresler = l => l.slice(1).filter(x => /^(https?|file):/i.test(x) || (/\.(html?|pdf)$/i.test(x) && fs.existsSync(x))).map(x => coz(path.isAbsolute(x) || /^\w+:/.test(x) ? x : path.resolve(x)));
+app.on('second-instance', (_e, l) => { const p = [...pencereler].find(x => x.ana) || new Pencere({ ana: true }); const a = adresler(l); a.forEach(u => p.ac(u)); if (p.win.isMinimized()) p.win.restore(); p.win.focus(); });
+
+app.whenReady().then(async () => {
+  ses = session.fromPartition('persist:og'); oturumKur(ses, false); kisayollar(); ElectronChromeExtensions.handleCRXProtocol(session.defaultSession);
+  uzantilar = new ElectronChromeExtensions({ session: ses,
+    createTab: async d => { const p = [...pencereler].find(x => !x.gizli) || new Pencere({ ana: true, bos: true }); const s = p.ac(d.url || 'og://yeni', { arka: d.active === false }); if (!s.view) { s.url = 'about:blank'; p.kur(s); p.yerles(); } return [s.view.webContents, p.win]; },
+    selectTab: w => { const x = wcSekme.get(w.id); if (x && x.p.aktif !== x.s) x.p.sec(x.s.id); }, removeTab: w => { const x = wcSekme.get(w.id); if (x) x.p.kapat(x.s.id); },
+    createWindow: async d => { const p = new Pencere({ bos: true }); for (const u of [].concat(d.url || [])) p.ac(u); if (!p.sekmeler.length) p.ac('og://yeni'); return p.win; }, removeWindow: async w => { if (!w.isDestroyed()) w.close(); },
+    requestPermissions: async (u, i) => !!await onde().sor({ baslik: `${u.name} ek izin istiyor`, metin: [...(i.permissions || []), ...(i.origins || [])].join('\n'), tamam: 'İzin ver', vazgec: 'İzin verme' }) });
+  const X = ses.extensions, yaz = u => { const m = u.manifest || {}; if (u.id === dysId || /[\\/]ext[\\/]dys$/.test(u.path)) return; uzantiYol.set(u.id, u.path); const k = Object.values(m.icons || {}).at(-1); let sm = ''; try { if (k) sm = nativeImage.createFromPath(path.join(u.path, k)).resize({ width: 64 }).toDataURL(); } catch {}
+    uzantiBilgi.set(u.id, { id: u.id, ad: u.name, surum: u.version, ne: String(m.description || '').startsWith('__MSG') ? '' : m.description, simge: sm, yol: u.path, magaza: u.path.startsWith(V('Extensions')), secenek: m.options_ui?.page || m.options_page }); yayin('uzanti'); };
+  X.on('extension-loaded', (_e, u) => yaz(u));
+  const D = path.join(KAYNAK, 'ext/dys'); try { dysId = (await X.loadExtension(D)).id; } catch (h) { console.error('dys', h.message); }
+  await engelleyiciKurHizli();
+  const ilk = new Pencere({ ana: true }); adresler(process.argv.slice(app.isPackaged ? 0 : 1)).forEach(u => ilk.ac(u));
+  installChromeWebStore({ session: ses, beforeInstall: async d => ({ action: await onde().sor({ baslik: `${d.localizedName} eklensin mi?`, metin: ['Bu eklenti şunlara erişebilecek:', ...new Set([...(d.manifest.permissions || []), ...(d.manifest.host_permissions || [])].map(String))].slice(0, 14).join('\n'), tamam: 'Ekle' }) ? 'allow' : 'deny' }) })
+    .then(async () => { for (const y of acikUzanti.veri) await X.loadExtension(y).catch(() => {}); for (const id of ayar.veri.kapaliUzanti) try { X.removeExtension(id); } catch {} yayin('uzanti'); }).catch(h => console.error('magaza', h.message));
+  setTimeout(guncelBak, 8000);
+  if (process.env.OG_TEST && !app.isPackaged) require(process.env.OG_TEST)({ app, komut, sorgu, pencereler, ses, ayar, program, Pencere, wcSekme, indirmeler });
+});
+const engelleyiciKurHizli = () => Promise.race([engelleyiciKur(), new Promise(r => setTimeout(r, 1500))]);
+app.on('window-all-closed', () => { for (const k of [durum, ayar, gecmis, yerimi, program, acikUzanti]) k.hemen(); app.quit(); });
+app.on('before-quit', () => { for (const p of pencereler) if (p.ana && !p.bitti) p.sakla(true); for (const k of [ayar, gecmis, yerimi, program, acikUzanti]) k.hemen(); });
