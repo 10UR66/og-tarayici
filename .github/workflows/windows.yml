@@ -63,6 +63,7 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           $v="${{ github.ref_name }}"; if ("v$((Get-Content package.json -Raw | ConvertFrom-Json).version)" -ne $v) { echo "surum etiketi uyusmuyor"; exit 1 }
+          gh release view $v *> $null; if ($LASTEXITCODE -eq 0) { echo 'Bu surum zaten yayinda'; exit 0 }
           gh release create $v (Get-ChildItem dist\OG-Tarayici-Kurulum-*.exe).FullName dist\latest.yml --title "OG Tarayici $($v.Substring(1))" --notes-file YENILIKLER.md
   guncelleme-testi:
     if: startsWith(github.ref, 'refs/tags/v')
