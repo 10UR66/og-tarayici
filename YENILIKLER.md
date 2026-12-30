@@ -5,3 +5,4 @@
 - Bilgisayarlar arası şifreli eşitleme, sayfayı telefona QR ile gönderme
 - Korumalı yayın sitelerini Edge'de açma
 - Program içinden güncelleme
+- Büyük ekranda net manzara: ekranın gerçek çözünürlüğünde çizim (4K'ya kadar)
