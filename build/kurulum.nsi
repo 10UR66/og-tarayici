@@ -32,7 +32,7 @@ Section
   StrCpy $INSTDIR "$LOCALAPPDATA\Programs\og-tarayici"
   RMDir /r "$INSTDIR"
   SetOutPath "$INSTDIR"
-  File /r "${KAYNAK}/*.*"
+  File /r "${KAYNAK}${AYRAC}*.*"
   WriteUninstaller "$INSTDIR\Kaldir.exe"
   CreateShortCut "$DESKTOP\${AD}.lnk" "$INSTDIR\${EXE}"
   CreateShortCut "$SMPROGRAMS\${AD}.lnk" "$INSTDIR\${EXE}"

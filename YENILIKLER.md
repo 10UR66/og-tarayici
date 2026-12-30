@@ -1,0 +1,7 @@
+- Parola kaydetme, doldurma ve Chrome'dan aktarma
+- Adlı ve renkli sekme grupları
+- Kullanılmayan sekmeleri uyutup belleği boşaltma
+- Yazarken arama önerileri
+- Bilgisayarlar arası şifreli eşitleme, sayfayı telefona QR ile gönderme
+- Korumalı yayın sitelerini Edge'de açma
+- Program içinden güncelleme

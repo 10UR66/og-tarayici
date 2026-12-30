@@ -11,7 +11,7 @@ const S=(ad,b=18)=>{const s=document.createElementNS('http://www.w3.org/2000/svg
 const hostu=u=>{try{const x=new URL(u);return x.protocol==='file:'?decodeURIComponent(x.pathname.split('/').pop()):x.hostname.replace(/^www\./,'')}catch{return u||''}};
 const RENK=[['#4facfe','#1552d8'],['#ff8a5c','#d92b5a'],['#3fe0a5','#06806f'],['#ffc857','#e8590c'],['#a78bfa','#5b21d6'],['#5eead4','#0e7490'],['#f783c6','#9d1fa8'],['#93a5be','#364863']];
 const tint=t=>{let n=0;for(const c of t||'')n=(n*31+c.charCodeAt(0))>>>0;return`linear-gradient(150deg,${RENK[n%8].join()})`};
-const OZEL={'og://yeni':['Başlangıç','dunya'],'og://gecmis':['Geçmiş','gecmis'],'og://indirilenler':['İndirilenler','indir'],'og://yerimleri':['Yer imleri','yildiz'],'og://uzantilar':['Eklentiler','uzanti'],'og://ayarlar':['Ayarlar','ayar']};
+const OZEL={'og://yeni':['Başlangıç','dunya'],'og://gecmis':['Geçmiş','gecmis'],'og://indirilenler':['İndirilenler','indir'],'og://yerimleri':['Yer imleri','yildiz'],'og://uzantilar':['Eklentiler','uzanti'],'og://ayarlar':['Ayarlar','ayar'],'og://parolalar':['Parolalar','anahtar']};
 const harf=t=>(t||'?').trim().replace(/^(https?:\/\/)?(www\.)?/,'').slice(0,1).toLocaleUpperCase('tr');
 const kisa=a=>{const k=a.trim().split(/[\s_-]+/);return a.length<=4?a:k.length>1?k.slice(0,2).map(x=>x[0].toLocaleUpperCase('tr')).join(''):a.slice(0,1).toLocaleUpperCase('tr')};
 const ikon=(u,sm,ad,b=18)=>OZEL[u]?S(OZEL[u][1],b):sm?h('img',{src:sm,width:b,height:b,alt:''}):/^file:/.test(u)?S('dosya',b):h('span',{s:'hf',style:`--t:${tint(hostu(u))};width:${b}px;height:${b}px;font-size:${b*.6}px`},harf(hostu(u)||ad));
