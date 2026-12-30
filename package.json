@@ -1,6 +1,6 @@
 {
  "name": "og-tarayici",
- "version": "0.3.1",
+ "version": "0.3.3",
  "description": "OG Tarayıcı",
  "main": "src/main.js",
  "scripts": {

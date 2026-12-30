@@ -352,8 +352,8 @@ app.on('web-contents-created', (_e, w) => w.on('will-attach-webview', e => e.pre
 
 function guncelBak(p) {
   if (!app.isPackaged) return; const { autoUpdater: g } = require('electron-updater'); const de = (d, x = {}) => { guncel = { durum: d, ...x }; yayOrtak(); };
-  if (!guncelBak.kurulu) { guncelBak.kurulu = true; g.autoDownload = true; g.on('checking-for-update', () => de('bakiliyor')); g.on('update-available', i => de('iniyor', { s: i.version })); g.on('update-not-available', () => de('son')); g.on('update-downloaded', i => de('hazir', { s: i.version })); g.on('error', () => de('hata')); }
-  g.checkForUpdates().catch(() => de('hata'));
+  if (!guncelBak.kurulu) { guncelBak.kurulu = true; g.autoDownload = true; g.on('checking-for-update', () => de('bakiliyor')); g.on('update-available', i => de('iniyor', { s: i.version })); g.on('update-not-available', () => de('son')); g.on('update-downloaded', i => de('hazir', { s: i.version })); g.on('error', h => { try { fs.appendFileSync(V('hata.txt'), `${new Date().toISOString()} guncelleme ${h?.stack || h}\n`); } catch {} de('hata', { ne: String(h?.message || h).split('\n')[0].slice(0, 160) }); }); }
+  g.checkForUpdates().catch(() => {});
 }
 const K = (accelerator, label, f) => ({ label, accelerator, click: () => { const p = onde(); if (p && !p.sorular.size) f(p); } });
 function kisayollar() {
