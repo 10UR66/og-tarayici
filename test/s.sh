@@ -1,0 +1,1 @@
+rm -f /tmp/og/s-*; timeout 170 xvfb-run -a -s "-screen 0 1360x860x24" npx electron --no-sandbox --no-proxy-server test/sahne.js > /tmp/og/slog 2>&1; grep -E "^(S |gl|\(node|.*Error)" /tmp/og/slog | head; cd /tmp/og; montage s-bogaz-7.2.jpg s-bogaz-13.jpg s-bogaz-18.2.jpg s-bogaz-21.8.jpg s-kutup-0.jpg s-sis-0.jpg -tile 2x3 -geometry 960x+4+4 s.jpg

@@ -9,8 +9,8 @@ module.exports=async({app,komut,sorgu,pencereler,ses,ayar,program,Pencere,wcSekm
  p.win.webContents.on('console-message',e=>console.log('UI',e.message,e.lineNumber));p.ust.webContents.on('console-message',e=>console.log('UST',e.message));
  try{
  p.win.setSize(1360,860);p.win.setPosition(0,0);
- for(const s of [7.2,13,18.6,22.5]){await ui(`OG_SAAT=${s};tema();sahne(true)`);await bek(1300);cek('yeni-'+s)}
- await ui('OG_SAAT=18.6;tema();sahne(true)');
+ for(const s of [7.2,13,18.6,22.5]){await ui(`OG_SAAT=${s};tema();sahne(true)`);await bek(5000);cek("yeni-"+s)}
+ for(const t of ['kutup','dolunay','sis']){komut.ayarla(p,'tema',t);await bek(2500);cek('tema-'+t)}komut.ayarla(p,'tema','bogaz');await ui('OG_SAAT=18.1;tema();sahne(true)');
  program.veri.push({id:'kt',ad:'Komisyon Tablosu',url:'file:///tmp/og/program.html'});p.gonder('ortak',await sorgu.baslangic(p));
  komut.programAc(p,'kt');await bek(1200);T('program açıldı',p.aktif.url.includes('program.html'));
  await js('document.getElementById("a").click()');await bek(3500);T('DYS sekmesi öne geldi',/dys\.saglik/.test(p.aktif.url));
@@ -23,18 +23,18 @@ module.exports=async({app,komut,sorgu,pencereler,ses,ayar,program,Pencere,wcSekm
  p.ac('https://haber.test/');await bek(1800);T('reklam engellendi',await js('document.body.dataset.r')==='engel'&&p.aktif.engel>0);
  const once=p.sekmeler.length;p.aktif.dokunma=Date.now();await js('l.click()');await bek(900);T('target=_blank yeni sekme',p.sekmeler.length===once+1);komut.kapat(p);await bek(600);T('kapatınca açana döndü',p.aktif.url==='https://haber.test/'&&p.sekmeler.length===once);
  await komut.okuma(p);await bek(500);T('okuma modu',p.aktif.okuma===true);cek('okuma');await komut.okuma(p);
- komut.yildiz(p);komut.kutu(p,'');await bek(400);await ust('girdi.value="vapur";getir()');await bek(500);cek('kutu');T('öneri geldi',await ust('son.length')>=2);await ust('kapat()');
- komut.menu(p);await bek(400);cek('menu');await ust('kapat()');
+ komut.yildiz(p);komut.kutu(p,'');await bek(400);await ust('girdi.value="vapur";getir()');await bek(500);await bek(900);cek('kutu');T('öneri geldi',await ust('son.length')>=2);await ust('kapat()');
+ await komut.vitrin(p);await bek(3500);cek('vitrin');T('vitrin önizlemeli',await ust('document.querySelectorAll(".vk img.on2").length')>=2);await ust('kapat()');komut.menu(p);await bek(400);await bek(900);cek('menu');await ust('kapat()');
  p.yanYana(p.sekmeler.find(s=>/dys/.test(s.url)).id);await bek(900);cek('ikili');T('yan yana',p.ikiliGoster());p.yanYana();
  komut.bulAc(p);await bek(300);await ui('document.querySelector("#bulkutu input").value="vapur";document.querySelector("#bulkutu input").dispatchEvent(new Event("input"))');await bek(700);T('sayfada bul',/\d+ \/ \d+/.test(await ui('document.getElementById("buln").textContent')));cek('bul');await ui('bulKapat()');
  p.wc.downloadURL('https://haber.test/dosya.csv');await bek(1200);T('indirme',indirmeler[0]?.durum==='bitti');
- for(const s of ['ayarlar','uzantilar','gecmis','indirilenler','yerimleri']){p.git('og://'+s);await bek(600);cek('ic-'+s)}
+ for(const s of ['ayarlar','uzantilar','gecmis','indirilenler','yerimleri']){p.git('og://'+s);await bek(2600);cek('ic-'+s)}
  ses.protocol.unhandle('https');p.ac('https://olmayan-adres.invalid/');await bek(2500);cek('hata');T('hata sayfası',!!p.aktif.hata);
  require('fs').mkdirSync('/tmp/og/uz',{recursive:true});require('fs').writeFileSync('/tmp/og/uz/manifest.json',JSON.stringify({manifest_version:3,name:'Deneme eklentisi',version:'1',action:{default_popup:'p.html',default_title:'Deneme'},permissions:['tabs'],background:{service_worker:'b.js'}}));require('fs').writeFileSync('/tmp/og/uz/p.html','<body style="width:200px;height:80px">Merhaba<script src=p.js></script>');require('fs').writeFileSync('/tmp/og/uz/p.js','chrome.tabs.query({active:true},t=>document.title="t"+t.length)');require('fs').writeFileSync('/tmp/og/uz/b.js','');
  const u=await ses.extensions.loadExtension('/tmp/og/uz');await bek(1200);T('eklenti düğmesi göründü',await ui('document.querySelector("browser-action-list").shadowRoot.querySelectorAll("button").length')===1);
  await ui('document.querySelector("browser-action-list").shadowRoot.querySelector("button").click()');await bek(1500);const pop=require('electron').webContents.getAllWebContents().find(w=>w.getURL().includes('p.html'));T('eklenti penceresi açıldı ve sekmeyi gördü',pop?.getTitle()==='t1');cek('eklenti');
- komut.gizliPencere();await bek(2000);cek('gizli');T('gizli pencere',pencereler.size===2);const g=[...pencereler][1];g.ac('https://gizli-iz.invalid/');await bek(500);await bek(800);T('gizli geçmişe yazmıyor',!(await sorgu.gecmis(p,'gizli-iz')).length&&g.sekmeler.some(s=>/gizli-iz/.test(s.url)));g.win.close();
- komut.ayarla(p,'dar',true);p.git('og://yeni');await bek(800);cek('dar');komut.ayarla(p,'dar',false);
+ komut.gizliPencere();await bek(2000);await bek(2500);cek('gizli');T('gizli pencere',pencereler.size===2);const g=[...pencereler][1];g.ac('https://gizli-iz.invalid/');await bek(500);await bek(800);T('gizli geçmişe yazmıyor',!(await sorgu.gecmis(p,'gizli-iz')).length&&g.sekmeler.some(s=>/gizli-iz/.test(s.url)));g.win.close();
+ komut.ayarla(p,'dar',true);p.git('og://yeni');await bek(800);await bek(4000);cek('dar');komut.ayarla(p,'dar',false);
  console.log('UA',ses.getUserAgent());
  }catch(e){console.log('HATA',e)}
  await bek(500);p.win.close();

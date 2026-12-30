@@ -33,8 +33,8 @@ class Pencere {
     this.alanlar = ana ? durum.veri.alanlar : [{ id: 'tek', ad: gizli ? 'Gizli' : 'Pencere', aktif: null }]; this.aktifAlan = ana ? durum.veri.alan : 'tek';
     if (!this.alanlar.some(a => a.id === this.aktifAlan)) this.aktifAlan = this.alanlar[0].id;
     const b = ana && durum.veri.boyut || {};
-    this.win = new BrowserWindow({ width: b.width || 1360, height: b.height || 860, x: b.x, y: b.y, minWidth: 720, minHeight: 480, show: false, title: 'OG Tarayıcı', backgroundColor: '#1b3a4b', icon: path.join(__dirname, 'ui/simge.png'),
-      titleBarStyle: 'hidden', titleBarOverlay: process.platform === 'win32' ? { color: '#1b3a4b', symbolColor: '#ffffff', height: 47 } : false,
+    this.win = new BrowserWindow({ width: b.width || 1360, height: b.height || 860, x: b.x, y: b.y, minWidth: 720, minHeight: 480, show: false, title: 'OG Tarayıcı', backgroundColor: '#0b1228', icon: path.join(__dirname, 'ui/simge.png'),
+      titleBarStyle: 'hidden', titleBarOverlay: process.platform === 'win32' ? { color: '#00000000', symbolColor: '#ffffff', height: 55 } : false,
       webPreferences: { preload: path.join(__dirname, 'preload-ui.bundle.js'), sandbox: true, contextIsolation: true } });
     this.win.setMenuBarVisibility(false); if (b.maks) this.win.maximize();
     this.ust = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload-ui.bundle.js'), sandbox: true, contextIsolation: true } }); this.ust.setBackgroundColor('#00000000');
@@ -60,7 +60,7 @@ class Pencere {
     const w = this.wc; this.gonder('durum', { gizli: this.gizli, ana: this.ana, tam: this.win.isFullScreen(), sayfaTam: this.tam, alanlar: this.alanlar, alan: this.aktifAlan, aktif: this.alanBilgi().aktif, ikili: this.ikiliGoster() ? this.ikili : null, oran: this.oran,
       sekmeler: this.sekmeler.map(({ view, ...s }) => ({ ...s, uyuyor: !view && !s.url.startsWith('og:') })), geri: !!w?.navigationHistory.canGoBack(), ileri: !!w?.navigationHistory.canGoForward(), yakin: w ? Math.round(w.getZoomFactor() * 100) : 100, wcId: w?.id });
     if (this.ana) this.sakla(); }, 16); }
-  sakla(hemen) { durum.veri.alan = this.aktifAlan; durum.veri.sekmeler = this.sekmeler.filter(s => !/^chrome-extension:/.test(s.url)).map(({ id, url, ad, simge, alan, sabit }) => ({ id, url, ad, simge: simge?.length < 3000 ? simge : '', alan, sabit })); hemen ? durum.hemen() : durum.kaydet(); }
+  sakla(hemen) { durum.veri.alan = this.aktifAlan; durum.veri.sekmeler = this.sekmeler.filter(s => !/^chrome-extension:/.test(s.url)).map(({ id, url, ad, simge, alan, sabit }) => ({ id, url, ad, simge: simge?.length < 14000 ? simge : '', alan, sabit })); hemen ? durum.hemen() : durum.kaydet(); }
 
   ac(url, { arka = false, yan = null, hazir = null, alan = this.aktifAlan, tembel = false } = {}) {
     const s = { id: kimlik(), url: url || 'og://yeni', ad: '', simge: '', alan, sabit: false, yukleniyor: false, ses: false, sessiz: false, hata: null, view: null };
@@ -72,11 +72,11 @@ class Pencere {
   odak() { this.win.webContents.focus(); this.gonder('odak'); }
   kur(s, hazir) {
     const v = hazir ? new WebContentsView(hazir) : new WebContentsView({ webPreferences: { session: this.ses, sandbox: true, contextIsolation: true, plugins: true, autoplayPolicy: 'user-gesture-required' } });
-    s.view = v; v.setBorderRadius(12); v.setBackgroundColor('#ffffff'); const w = v.webContents; wcSekme.set(w.id, { p: this, s }); const wid = w.id;
+    s.view = v; v.setBorderRadius(16); v.setBackgroundColor('#ffffff'); const w = v.webContents; wcSekme.set(w.id, { p: this, s }); const wid = w.id;
     if (!this.gizli) uzantilar.addTab(w, this.win);
     const iyi = f => (...a) => { if (!this.bitti && this.sekmeler.includes(s)) { f(...a); this.yay(); } };
     w.on('page-title-updated', iyi((_e, t) => { s.ad = t; if (!this.gizli) { const g = gecmis.veri.at(-1); if (g?.u === s.url) { g.a = t; gecmis.kaydet(); } } }));
-    w.on('page-favicon-updated', iyi((_e, l) => { const k = l.find(x => /^(https?|data):/.test(x)); s.simge = ''; if (k?.startsWith('data:')) s.simge = k; else if (k) simgeAl(this.ses, k).then(d => { s.simge = d; this.yay(); }); }));
+    w.on('page-favicon-updated', iyi((_e, l) => { const k = l.find(x => /^(https?|data):/.test(x)); s.simge = ''; if (k?.startsWith('data:')) s.simge = k; else if (k) simgeAl(this.ses, k).then(d => { s.simge = d; if (d && !this.gizli) { const hh = host(s.url), g = program.veri.find(x => /^http/.test(x.url) && host(x.url) === hh); if (g && g.simge !== d && d.length < 14000) { g.simge = d; program.kaydet(); yayOrtak(); } if (hh && d.length < 14000) { simgeler.set(hh, d); } } this.yay(); }); }));
     w.on('did-start-loading', iyi(() => { s.yukleniyor = true; })); w.on('did-stop-loading', iyi(() => { s.yukleniyor = false; }));
     w.on('did-start-navigation', iyi(d => { if (!d.isMainFrame) return; if (!d.isSameDocument) { s.hata = null; s.engel = 0; s.okuma = false; }
       /* başka bir sekmedeki program bu sekmeyi yeni bir adrese gönderdiyse öne getir (Chrome da böyle yapar) */
@@ -111,11 +111,13 @@ class Pencere {
   }
   async disAc(u) { const c = await this.sor({ baslik: 'Başka programda aç', metin: `Sayfa, bilgisayarındaki bir programı açmak istiyor:\n${u.slice(0, 120)}`, tamam: 'Aç' }); if (c) shell.openExternal(u); }
   sec(id) {
-    const s = this.bul(id); if (!s) return; if (s.alan !== this.aktifAlan) this.aktifAlan = s.alan; this.alanBilgi().aktif = id;
+    const s = this.bul(id); if (!s) return; const es = this.aktif; if (es && es !== s) this.resim(es); if (s.alan !== this.aktifAlan) this.aktifAlan = s.alan; this.alanBilgi().aktif = id;
     if (!s.view && !s.url.startsWith('og:')) this.kur(s);
     if (cw(s) && !this.gizli) uzantilar.selectTab(cw(s));
     this.gonder('bulKapat'); this.yerles(); if (!this.ustAcik) cw(s)?.focus(); this.yay();
   }
+  /* vitrin için küçük önizleme: yalnız bellekte durur, diske yazılmaz */
+  async resim(s) { const w = cw(s); if (!w || s.hata || !this.win.contentView.children.includes(s.view)) return; try { const g = await w.capturePage(); if (!g.isEmpty()) resimler.set(s.id, { u: s.url, r: 'data:image/jpeg;base64,' + g.resize({ width: 560, quality: 'good' }).toJPEG(74).toString('base64') }); } catch {} }
   ikiliGoster() { return !!this.ikili && this.ikili.every(i => this.bul(i)) && this.ikili.includes(this.alanBilgi().aktif); }
   yerles() {
     if (this.bitti) return; const c = this.win.contentView, a = this.alan, ikili = this.ikiliGoster(), gor = this.tam ? [this.alanBilgi().aktif] : ikili ? this.ikili : [this.alanBilgi().aktif];
@@ -123,7 +125,7 @@ class Pencere {
     for (const s of this.sekmeler) if (s.view && (!gor.includes(s.id) || s.hata) && c.children.includes(s.view)) c.removeChildView(s.view);
     const [gw, gh] = this.win.getContentSize(), sol = Math.round((a.width - 10) * this.oran);
     gor.forEach((i, n) => { const s = this.bul(i); if (!s?.view || s.hata) return; if (!c.children.includes(s.view)) c.addChildView(s.view);
-      s.view.setBorderRadius(this.tam ? 0 : 12);
+      s.view.setBorderRadius(this.tam ? 0 : 16);
       s.view.setBounds(this.tam ? { x: 0, y: 0, width: gw, height: gh } : gor.length === 1 ? a : n ? { x: a.x + sol + 10, y: a.y, width: a.width - sol - 10, height: a.height } : { x: a.x, y: a.y, width: sol, height: a.height }); });
     this.ust.setBounds({ x: 0, y: 0, width: gw, height: gh }); if (this.ustAcik) c.addChildView(this.ust);
   }
@@ -132,7 +134,7 @@ class Pencere {
   sor(b) { return new Promise(r => { const no = kimlik(); this.sorular.set(no, r); this.ustGoster('soru', { ...b, no }); }); }
   cevap(no, c) { const r = this.sorular.get(no); if (!r) return; this.sorular.delete(no); r(c); if (!this.sorular.size) this.ustKapat(); }
   sil(s) {
-    const i = this.sekmeler.indexOf(s); if (i < 0) return; if (this.ikili?.includes(s.id)) this.ikili = null; if (!this.gizli && s.url !== 'og://yeni') this.kapanan.push({ url: s.url, alan: s.alan }); this.tam = false;
+    const i = this.sekmeler.indexOf(s); if (i < 0) return; if (this.gizli) resimler.delete(s.id); else setTimeout(() => { while (resimler.size > 40) resimler.delete(resimler.keys().next().value); }, 0); if (this.ikili?.includes(s.id)) this.ikili = null; if (!this.gizli && s.url !== 'og://yeni') this.kapanan.push({ url: s.url, alan: s.alan }); this.tam = false;
     const l = this.sekmeler.filter(x => x.alan === s.alan), n = l.indexOf(s), a = this.alanlar.find(x => x.id === s.alan);
     this.sekmeler.splice(i, 1); try { if (s.view) this.win.contentView.removeChildView(s.view); } catch {}
     if (a.aktif === s.id) { const y = this.bul(s.acan) || l[n + 1] || l[n - 1]; a.aktif = y?.id || null; if (s.alan === this.aktifAlan) { if (y) this.sec(y.id); else this.ac('og://yeni'); } }
@@ -162,7 +164,7 @@ class Pencere {
 }
 
 async function simgeAl(o, u) { try { const r = await o.fetch(u); if (!r.ok) return ''; const b = Buffer.from(await r.arrayBuffer()), t = (r.headers.get('content-type') || 'image/x-icon').split(';')[0]; if (!/^image\//.test(t) && !/icon|octet/.test(t)) return '';
-  const n = nativeImage.createFromBuffer(b); if (!n.isEmpty()) return n.resize({ width: 32, height: 32, quality: 'best' }).toDataURL(); return b.length < 60000 ? `data:${/^image\//.test(t) ? t : 'image/x-icon'};base64,${b.toString('base64')}` : ''; } catch { return ''; } }
+  const n = nativeImage.createFromBuffer(b); if (!n.isEmpty()) return (n.getSize().width > 64 ? n.resize({ width: 64, height: 64, quality: 'best' }) : n).toDataURL(); return b.length < 60000 ? `data:${/^image\//.test(t) ? t : 'image/x-icon'};base64,${b.toString('base64')}` : ''; } catch { return ''; } }
 const kimden = w => { const x = wcSekme.get(w?.id); if (x) return x.p; return [...pencereler].find(p => p.win.webContents === w || p.ust.webContents === w) || onde(); };
 const onde = () => [...pencereler].find(p => p.win.isFocused()) || [...pencereler].find(p => p.ana) || [...pencereler][0];
 
@@ -208,7 +210,7 @@ async function engelleyiciKur() {
 /* ---- arayüzden gelen komutlar ---- */
 const komut = {
   alan(p, a) { p.alan = Object.fromEntries(['x', 'y', 'width', 'height'].map(k => [k, Math.max(0, Math.round(+a[k] || 0))])); p.yerles(); },
-  renk(p, r, koyu) { if (process.platform === 'win32' && /^#[\da-f]{6}$/i.test(r)) p.win.setTitleBarOverlay({ color: r, symbolColor: koyu ? '#ffffff' : '#101418', height: 47 }); },
+  async vitrin(p) { await p.resim(p.aktif); p.ustGoster('vitrin', { aktif: p.aktif?.id, l: p.liste().map(({ id, ad, url, simge }) => ({ id, ad, url, simge, r: resimler.get(id)?.r })) }); },
   yeni(p) { p.ac('og://yeni'); }, ac(p, u, o) { p.ac(coz(u, ayar.veri.motor), { arka: !!o?.arka }); }, git(p, m, id) { p.git(coz(m, ayar.veri.motor), id); }, sec(p, id) { p.sec(id); }, kapat(p, id) { p.kapat(id || p.aktif?.id); },
   geri(p) { p.wc?.navigationHistory.goBack(); }, ileri(p) { p.wc?.navigationHistory.goForward(); }, dur(p) { p.wc?.stop(); },
   yenile(p, tam) { const s = p.aktif; if (!s?.view) return; if (s.hata) { s.hata = null; p.yerles(); s.view.webContents.loadURL(s.url).catch(() => {}); } else tam ? p.wc.reloadIgnoringCache() : p.wc.reload(); },
@@ -258,11 +260,12 @@ const komut = {
 };
 const dosyaAdi = t => (t || 'sayfa').replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'sayfa';
 const tarayicilar = () => { const L = process.env.LOCALAPPDATA || '', R = process.env.APPDATA || ''; return [['chrome', 'Chrome', L, 'Google/Chrome/User Data/Default'], ['edge', 'Edge', L, 'Microsoft/Edge/User Data/Default'], ['brave', 'Brave', L, 'BraveSoftware/Brave-Browser/User Data/Default'], ['vivaldi', 'Vivaldi', L, 'Vivaldi/User Data/Default'], ['opera', 'Opera', R, 'Opera Software/Opera Stable/Default'], ['yandex', 'Yandex', L, 'Yandex/YandexBrowser/User Data/Default']].map(([id, ad, k, y]) => ({ id, ad, yol: path.join(k, y, 'Bookmarks') })).filter(t => { try { return fs.existsSync(t.yol); } catch { return false; } }); };
-const uzantiYol = new Map(), uzantiBilgi = new Map(), acikUzanti = new Kayit(V('uzantilar.json'), []); let dysId = null;
+const resimler = new Map(), simgeler = new Map(), uzantiYol = new Map(), uzantiBilgi = new Map(), acikUzanti = new Kayit(V('uzantilar.json'), []); let dysId = null;
 const sorgu = {
   baslangic: p => { p.yay(); return ortak(); },
   gecmis: (p, t) => { t = tr(t); return gecmis.veri.filter(g => !t || tr(g.a + ' ' + g.u).includes(t)).slice(-400).reverse(); },
-  sik: () => { const m = new Map(); for (const g of gecmis.veri) { const h = host(g.u); if (!h || /^file/.test(g.u)) continue; const x = m.get(h) || { h, a: g.a, u: new URL(g.u).origin, n: 0 }; x.n++; m.set(h, x); } return [...m.values()].sort((a, b) => b.n - a.n).slice(0, 8); },
+  sik: () => { const m = new Map(); for (const g of gecmis.veri) { const h = host(g.u); if (!h || /^file/.test(g.u)) continue; const x = m.get(h) || { h, a: g.a, u: new URL(g.u).origin, n: 0 }; x.n++; m.set(h, x); } return [...m.values()].sort((a, b) => b.n - a.n).slice(0, 8).map(x => ({ ...x, ad: x.h.replace(/\.(com|org|net|gov|edu)?(\.?tr)?$/, '').split('.').pop().replace(/^./, c => c.toLocaleUpperCase('tr')), s: simgeler.get(x.h) || yerimi.veri.find(y => host(y.u) === x.h)?.s })); },
+  son: () => { const o = [], v = new Set(); for (let i = gecmis.veri.length - 1; i >= 0 && o.length < 4; i--) { const g = gecmis.veri[i], k = /^file:/.test(g.u) ? g.u.split('#')[0] : g.a + host(g.u); if (v.has(k) || !g.a) continue; v.add(k); o.push({ ...g, s: simgeler.get(host(g.u)), r: [...resimler.values()].findLast(x => x.u === g.u)?.r }); } return o; },
   uzantilar: () => [...uzantiBilgi.values()].map(u => ({ ...u, acik: !ayar.veri.kapaliUzanti.includes(u.id) })),
   tarayicilar: () => tarayicilar().map(({ id, ad }) => ({ id, ad })),
   oneri(p, m) {
@@ -297,7 +300,7 @@ function kisayollar() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: 'OG', submenu: [K('Ctrl+T', 'Yeni sekme', p => komut.yeni(p)), K('Ctrl+N', 'Yeni pencere', () => komut.yeniPencere()), K('Ctrl+Shift+N', 'Gizli pencere', () => komut.gizliPencere()), K('Ctrl+W', 'Sekmeyi kapat', p => komut.kapat(p)), K('Ctrl+F4', 'Kapat', p => komut.kapat(p)), K('Ctrl+Shift+T', 'Kapananı aç', p => komut.geriAc(p)),
     K('Ctrl+L', 'Adres', p => komut.kutu(p, p.aktif?.url.startsWith('og:') ? '' : p.aktif?.url)), K('Ctrl+K', 'Ara', p => komut.kutu(p, '')), K('F6', 'Adres', p => komut.kutu(p, p.aktif?.url)), K('Ctrl+R', 'Yenile', p => komut.yenile(p)), K('F5', 'Yenile', p => komut.yenile(p)), K('Ctrl+Shift+R', 'Tam yenile', p => komut.yenile(p, true)), K('Alt+Left', 'Geri', p => komut.geri(p)), K('Alt+Right', 'İleri', p => komut.ileri(p)),
     K('Ctrl+F', 'Bul', p => komut.bulAc(p)), K('Ctrl+P', 'Yazdır', p => komut.yazdir(p)), K('Ctrl+D', 'Yer imi', p => komut.yildiz(p)), K('Ctrl+H', 'Geçmiş', p => p.git('og://gecmis')), K('Ctrl+J', 'İndirilenler', p => p.git('og://indirilenler')), K('Ctrl+Plus', 'Yakınlaştır', p => komut.yakin(p, .1)), K('Ctrl+=', 'Yakınlaştır', p => komut.yakin(p, .1)), K('Ctrl+-', 'Uzaklaştır', p => komut.yakin(p, -.1)), K('Ctrl+0', 'Sıfırla', p => komut.yakin(p, 0)),
-    K('F11', 'Tam ekran', p => komut.tamEkran(p)), K('F12', 'Geliştirici', p => komut.arac(p)), K('Ctrl+Shift+I', 'Geliştirici', p => komut.arac(p)), K('Ctrl+B', 'Yan çubuk', () => komut.ayarla(null, 'dar', !ayar.veri.dar)), K('Ctrl+E', 'Yan yana', p => p.yanYana()), K('F9', 'Okuma modu', p => komut.okuma(p)),
+    K('F11', 'Tam ekran', p => komut.tamEkran(p)), K('F12', 'Geliştirici', p => komut.arac(p)), K('Ctrl+Shift+I', 'Geliştirici', p => komut.arac(p)), K('Ctrl+Shift+A', 'Sekme vitrini', p => komut.vitrin(p)), K('Ctrl+B', 'Yan çubuk', () => komut.ayarla(null, 'dar', !ayar.veri.dar)), K('Ctrl+E', 'Yan yana', p => p.yanYana()), K('F9', 'Okuma modu', p => komut.okuma(p)),
     ...[['Ctrl+Tab', 1], ['Ctrl+Shift+Tab', -1], ['Ctrl+PageDown', 1], ['Ctrl+PageUp', -1]].map(([k, y]) => K(k, 'Sekme', p => { const l = p.liste(), i = l.indexOf(p.aktif); if (l.length) p.sec(l[(i + y + l.length) % l.length].id); })), ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => K('Ctrl+' + n, 'Sekme ' + n, p => { const l = p.liste(), s = n === 9 ? l.at(-1) : l[n - 1]; if (s) p.sec(s.id); }))] },
     { label: 'Düzen', submenu: [{ role: 'undo' }, { role: 'redo' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle' }, { role: 'selectAll' }] }]));
 }
