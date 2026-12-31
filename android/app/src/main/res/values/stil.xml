@@ -1,0 +1,8 @@
+<resources>
+    <color name="zemin">#0b1228</color>
+    <style name="Ana" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/zemin</item><item name="android:statusBarColor">@android:color/transparent</item><item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:colorAccent">#2f7bff</item><item name="android:windowLightStatusBar">false</item>
+    </style>
+    <style name="Koyu" parent="@android:style/Theme.Material.NoActionBar"><item name="android:colorAccent">#5b9dff</item></style>
+</resources>

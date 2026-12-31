@@ -2,6 +2,7 @@ name: Windows
 on:
   push:
     branches: [main]
+    paths-ignore: ['android/**', 'ota/**', 'build/android.js', '.github/workflows/android.yml', 'test/android.mjs']
   workflow_dispatch: # Actions sayfasındaki 'Run workflow' düğmesi: dener, derler, yayınlar. Haftalık motor işi de bunu çağırır
 concurrency:
   group: ${{ github.ref }}-${{ github.event_name }}
