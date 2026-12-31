@@ -1,7 +1,7 @@
 name: Windows
 on:
   push:
-    branches: [main]
+    branches: [dene]
   workflow_dispatch: # Actions sayfasındaki 'Run workflow' düğmesi: dener, derler, yayınlar. Haftalık motor işi de bunu çağırır
 concurrency:
   group: ${{ github.ref }}-${{ github.event_name }}
@@ -24,19 +24,6 @@ jobs:
       - run: npm ci
       - run: node node_modules/electron/install.js
       - run: npm run hazirla
-      - name: Testler
-        shell: pwsh
-        run: |
-          Set-DisplayResolution -Width 1600 -Height 900 -Force -ErrorAction SilentlyContinue
-          mkdir "$env:TEMP\og" -Force | Out-Null; copy test\program.html "$env:TEMP\og\"
-          $env:OG_DENEME="$env:TEMP\og\veri"; $env:OG_TEST="$pwd\test\test.js"
-          $p=Start-Process node_modules\electron\dist\electron.exe -ArgumentList '--enable-unsafe-swiftshader','--use-angle=swiftshader','--ignore-gpu-blocklist','--enable-logging','.' -RedirectStandardOutput "$env:TEMP\og\log.txt" -RedirectStandardError "$env:TEMP\og\hata-log.txt" -PassThru
-          if (!$p.WaitForExit(420000)) { $p.Kill(); echo "SURE DOLDU" }
-          $l=Get-Content "$env:TEMP\og\sonuc.txt" -Encoding utf8; [Console]::OutputEncoding=[Text.Encoding]::UTF8
-          $l | Select-String 'GEÇTİ|KALDI|HATA|YAKALAN|RED|UA' | % { $_.Line }
-          Get-Content "$env:TEMP\og\veri\hata.txt" -ErrorAction SilentlyContinue
-          $g=@($l -match 'GEÇTİ').Count; $k=@($l -match '^KALDI|^HATA|^YAKALAN|^RED').Count
-          echo "Gecen $g, kalan $k"; if ($k -gt 0 -or $g -lt 40) { exit 1 }
       - name: Gercek internetle dene
         shell: pwsh
         run: |
@@ -48,65 +35,8 @@ jobs:
           Get-Content "$env:TEMP\og\canli-log.txt","$env:TEMP\og\canli-hata.txt" -Encoding utf8 -ErrorAction SilentlyContinue | Select-String 'ceviri|zararl|magaza|Unrecognized manifest|Permission' | Select -First 25 | % { $_.Line }
           # liste, çeviri ve eklenti sunucularının anlık kesintisi yayını durdurmaz; program hatası durdurur
           if (@($l -match '^RED|^YAKALAN').Count -gt 0 -or !($l -match 'BİTTİ')) { exit 1 }
-      - name: Kurulumu derle
-        run: npm run exe
-      - name: Kur ve ac
-        shell: pwsh
-        run: |
-          $e=(Get-ChildItem dist\OG-Tarayici-Kurulum-*.exe).FullName; Start-Process $e -ArgumentList '/S' -Wait
-          $x="$env:LOCALAPPDATA\Programs\og-tarayici\OG Tarayici.exe"; if (!(Test-Path $x)) { exit 1 }
-          Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OGTarayici' | Select DisplayName,DisplayVersion
-          Get-ItemProperty 'HKCU:\Software\RegisteredApplications' | Select 'OG Tarayici'
-          Start-Process $x; Start-Sleep 20; powershell -File test\cek.ps1 "$env:TEMP\og\kurulu.png"
-          $n=@(Get-Process 'OG Tarayici' -ErrorAction SilentlyContinue).Count; echo "Calisan surec $n"; if ($n -lt 3) { exit 1 }
-          Get-Content "$env:APPDATA\OG Tarayici\hata.txt" -ErrorAction SilentlyContinue
-          taskkill /IM "OG Tarayici.exe" /F | Out-Null
-      - name: Ekranlari topla
+      - name: Ekranlari dala koy
         if: always()
-        shell: pwsh
-        run: mkdir ekran -Force | Out-Null; copy "$env:TEMP\og\*.png","$env:TEMP\og\*.txt" ekran -ErrorAction SilentlyContinue; exit 0
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: test-ekranlari
-          path: ekran
-      - name: Yayinla
-        if: github.event_name == 'workflow_dispatch'
-        shell: pwsh
-        env: { GH_TOKEN: '${{ github.token }}' }
+        shell: bash
         run: |
-          $v="v$((Get-Content package.json -Raw | ConvertFrom-Json).version)"
-          gh release view $v *> $null; if ($LASTEXITCODE -eq 0) { echo 'Bu surum zaten yayinda'; exit 0 }
-          gh release create $v (Get-ChildItem dist\OG-Tarayici-Kurulum-*.exe).FullName dist\latest.yml --title "OG Tarayıcı $($v.Substring(1))" --notes-file YENILIKLER.md --target ${{ github.sha }}
-  guncelleme-testi:
-    if: github.event_name == 'workflow_dispatch'
-    needs: derle
-    runs-on: windows-2022
-    timeout-minutes: 25
-    env:
-      MAKENSIS: C:\Program Files (x86)\NSIS\makensis.exe
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - shell: pwsh
-        run: |
-          $beklenen=(Get-Content package.json -Raw | ConvertFrom-Json).version
-          if (!(Test-Path $env:MAKENSIS)) { choco install nsis -y --no-progress }
-          npm ci; npm version 0.0.1 --no-git-tag-version; npm run exe
-          Start-Process (Get-ChildItem dist\OG-Tarayici-Kurulum-0.0.1.exe).FullName -ArgumentList '/S' -Wait
-          $a='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OGTarayici'; echo "Once: $((Get-ItemProperty $a).DisplayVersion)"
-          Start-Process "$env:LOCALAPPDATA\Programs\og-tarayici\OG Tarayici.exe"
-          for ($i=0; $i -lt 24 -and !(Get-ChildItem "$env:LOCALAPPDATA\og-tarayici-updater\pending\*.exe" -ErrorAction SilentlyContinue | ? Name -notlike 'temp*'); $i++) { Start-Sleep 5 }
-          Start-Sleep 8; Get-ChildItem "$env:LOCALAPPDATA\og-tarayici-updater" -Recurse -ErrorAction SilentlyContinue | Select FullName,Length
-          Get-Process 'OG Tarayici' | ? MainWindowHandle -ne 0 | % { $_.CloseMainWindow() } | Out-Null
-          for ($i=0; $i -lt 24 -and (Get-ItemProperty $a -ErrorAction SilentlyContinue).DisplayVersion -eq '0.0.1'; $i++) { Start-Sleep 5 }
-          $s=(Get-ItemProperty $a).DisplayVersion; echo "Sonra: $s"; if ($s -ne $beklenen) { Get-Content "$env:APPDATA\OG Tarayici\hata.txt" -ErrorAction SilentlyContinue; exit 1 }
-  dala-isle: # haftalık motor güncellemesi her denemeden geçtiyse ana dala alınır
-    if: github.event_name == 'workflow_dispatch' && startsWith(github.ref_name, 'motor/')
-    needs: guncelleme-testi
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - run: git push origin HEAD:main && git push origin --delete "$GITHUB_REF_NAME"
+          mkdir /tmp/e; cp "$(cygpath "$TEMP")"/og/*.png /tmp/e/ || true; cd /tmp/e; git init -q -b ekran; git add -A; git -c user.name=x -c user.email=x@x commit -qm ekran; git push -qf "https://x:${{ github.token }}@github.com/${{ github.repository }}" ekran

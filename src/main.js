@@ -467,7 +467,7 @@ app.whenReady().then(async () => {
   const D = path.join(KAYNAK, 'ext/dys'); try { dysId = (await X.loadExtension(D)).id; } catch (h) { console.error('dys', h.message); }
   await engelleyiciKurHizli();
   const ilk = new Pencere({ ana: true }); adresler(process.argv.slice(app.isPackaged ? 0 : 1)).forEach(u => ilk.ac(u));
-  installChromeWebStore({ session: ses, beforeInstall: async d => ({ action: await onde().sor({ baslik: `${d.localizedName} eklensin mi?`, metin: ['Bu eklenti şunlara erişebilecek:', ...new Set([...(d.manifest.permissions || []), ...(d.manifest.host_permissions || [])].map(String))].slice(0, 14).join('\n'), tamam: 'Ekle' }) ? 'allow' : 'deny' }) })
+  installChromeWebStore({ session: ses, beforeInstall: async d => ({ action: await onde().sor({ baslik: `${d.localizedName} eklensin mi?`, metin: ['Bu eklenti şunlara erişebilecek:', ...new Set([...(d.manifest.permissions || []), ...(d.manifest.host_permissions || [])].map(String))].slice(0, 14).join('\n') + ((d.manifest.permissions || []).some(x => /^declarativeNetRequest/.test(x)) ? '\n\nBu bir engelleyici eklenti. OG Tarayıcı bu tür eklentilerin engelleme bölümünü desteklemez, yerleşik engelleyicimiz aynı işi zaten yapıyor.' : ''), tamam: 'Ekle' }) ? 'allow' : 'deny' }) })
     .then(async () => { for (const y of acikUzanti.veri) await X.loadExtension(y).catch(() => {}); for (const id of ayar.veri.kapaliUzanti) try { X.removeExtension(id); } catch {} yayin('uzanti'); }).catch(h => console.error('magaza', h.message));
   const zg = () => zararli.guncelle().then(yayOrtak); if (!DENEME) { setTimeout(zg, 1500); setInterval(zg, 2 * 36e5); }
   setTimeout(guncelBak, 8000); setInterval(guncelBak, 4 * 36e5);

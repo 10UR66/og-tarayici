@@ -6,3 +6,5 @@ const F='node_modules/@fontsource-variable/geist/files/geist-';for(const k of ['
 require('esbuild').buildSync({entryPoints:['src/preload-ui.js'],bundle:true,platform:'node',external:['electron'],outfile:'src/preload-ui.bundle.js'});
 
 fs.mkdirSync('assets/cevir',{recursive:true});for(const f of ['translator-worker.js','bergamot-translator-worker.js','bergamot-translator-worker.wasm'])fs.copyFileSync('node_modules/@browsermt/bergamot-translator/worker/'+f,'assets/cevir/'+f);
+/* Yeni Chromium eklentilere 'browser' adını da verir; kütüphane yalnız 'chrome'u tamamlıyor, ikisini eşitle */
+{const y='node_modules/electron-chrome-extensions/dist/chrome-extension-api.preload.js';let t=fs.readFileSync(y,'utf8');if(!t.includes('/*og*/')){const a='      delete globalThis.electron;\n';if(t.split(a).length!==2)throw Error('eklenti yaması uymadı');t=t.replace(a,()=>`      /*og*/ try { const b = globalThis.browser; if (b && b !== chrome) for (const k of Object.keys(apiDefinitions)) if (chrome[k]) try { Object.defineProperty(b, k, { value: chrome[k], enumerable: true, configurable: true }); } catch {} } catch {}\n`+a);fs.writeFileSync(y,t)}}
