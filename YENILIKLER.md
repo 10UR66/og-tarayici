@@ -1,2 +1,2 @@
-- Program içinden güncelleme düzeltildi
-- Güncelleme hatası olursa nedeni Ayarlar'da yazar
+- Gmail ve diğer Google sayfaları: Google girişi engellediğinde Chrome'un ayrı penceresinde açma
+- Gmail'i Programlarım'a ekleme

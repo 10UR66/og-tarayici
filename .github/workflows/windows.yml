@@ -22,6 +22,7 @@ jobs:
         shell: pwsh
         run: if (!(Test-Path $env:MAKENSIS)) { choco install nsis -y --no-progress }
       - run: npm ci
+      - run: node node_modules/electron/install.js
       - run: npm run hazirla
       - name: Testler
         shell: pwsh
@@ -31,7 +32,7 @@ jobs:
           $env:OG_DENEME="$env:TEMP\og\veri"; $env:OG_TEST="$pwd\test\test.js"
           $p=Start-Process node_modules\electron\dist\electron.exe -ArgumentList '--enable-unsafe-swiftshader','--use-angle=swiftshader','--ignore-gpu-blocklist','--enable-logging','.' -RedirectStandardOutput "$env:TEMP\og\log.txt" -RedirectStandardError "$env:TEMP\og\hata-log.txt" -PassThru
           if (!$p.WaitForExit(420000)) { $p.Kill(); echo "SURE DOLDU" }
-          $l=Get-Content "$env:TEMP\og\log.txt" -Encoding utf8; [Console]::OutputEncoding=[Text.Encoding]::UTF8
+          $l=Get-Content "$env:TEMP\og\sonuc.txt" -Encoding utf8; [Console]::OutputEncoding=[Text.Encoding]::UTF8
           $l | Select-String 'GEÇTİ|KALDI|HATA|YAKALAN|RED|UA' | % { $_.Line }
           Get-Content "$env:TEMP\og\veri\hata.txt" -ErrorAction SilentlyContinue
           $g=@($l -match 'GEÇTİ').Count; $k=@($l -match '^KALDI|^HATA|^YAKALAN|^RED').Count
@@ -49,14 +50,15 @@ jobs:
           $n=@(Get-Process 'OG Tarayici' -ErrorAction SilentlyContinue).Count; echo "Calisan surec $n"; if ($n -lt 3) { exit 1 }
           Get-Content "$env:APPDATA\OG Tarayici\hata.txt" -ErrorAction SilentlyContinue
           taskkill /IM "OG Tarayici.exe" /F | Out-Null
+      - name: Ekranlari topla
+        if: always()
+        shell: pwsh
+        run: mkdir ekran -Force | Out-Null; copy "$env:TEMP\og\*.png","$env:TEMP\og\*.txt" ekran -ErrorAction SilentlyContinue; exit 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: test-ekranlari
-          path: |
-            ${{ runner.temp }}/../../../../AppData/Local/Temp/og/*.png
-            ~/AppData/Local/Temp/og/*.png
-            ~/AppData/Local/Temp/og/*.txt
+          path: ekran
       - name: Yayinla
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
