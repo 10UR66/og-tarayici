@@ -1,7 +1,7 @@
 /* Canlı sahne: gökyüzü, bulut, deniz ve şehir silueti ekran kartında işlenir. Başlangıç sayfası açık değilken durur. */
 const ANLAR=[[0,'#050a1a','#142c54','#9db6de','#030d1b'],[5,'#141d46','#7d5a86','#ff9a6a','#0a1530'],[6.8,'#345aa0','#ffab78','#ffb070','#102c4a'],[9,'#1f63b4','#a9d0ec','#fff0d2','#08344f'],[15,'#1f60b0','#b4d8ec','#ffecc4','#08344e'],[17.3,'#2d4c94','#ffae68','#ffa24e','#0e2846'],[18.8,'#20245e','#ff6a4c','#ff7a3c','#0e1734'],[20,'#10163e','#94467a','#ff8a66','#090f24'],[21.5,'#060b1e','#1a3562','#a6bfe8','#040d1d'],[24,'#050a1a','#142c54','#9db6de','#030d1b']];
 const VS='attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
-const FS=`precision highp float;uniform vec2 R,S;uniform float T,Y,A,F,L;uniform vec3 Z,H,C,D;uniform sampler2D K;const float U=-.17;
+const FS=`precision highp float;uniform vec2 R,S;uniform float T,Y,A,F,L,X;uniform vec3 Z,H,C,D;uniform sampler2D K;const float U=-.17;
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 mat2 m=mat2(.8,.6,-.6,.8);
@@ -16,7 +16,7 @@ vec3 sky(vec3 d,float ince){float y=max(d.y,0.);vec3 c=mix(H,Z,pow(smoothstep(0.
  return c;}
 float w(vec2 p){float v=0.,a=.55;p.x*=.62;for(int i=0;i<5;i++){v+=a*(1.-abs(n(p+vec2(T*.32,T*.5)*(1.-.12*float(i)))*2.-1.));p=m*p*1.92;a*=.47;}return v;}
 vec2 kc(vec2 q){return vec2(q.x/2.4+.5,(q.y-U)/.6);}
-void main(){vec2 q=(gl_FragCoord.xy-.5*R)/R.y;vec3 d=normalize(vec3(q.x,q.y-U,1.25)),c;
+void main(){vec2 q=(gl_FragCoord.xy-.5*R)/R.y,o=q;q.x+=X;vec3 d=normalize(vec3(q.x,q.y-U,1.25)),c;
  vec3 uz=mix(H*.46+Z*.2,vec3(.012,.02,.04),.42+.26*Y),yk=mix(H*.1+Z*.06,vec3(.004,.007,.014),.7);
  if(q.y>U){c=sky(d,1.);float a=distance(q,S+vec2(0.,U)),r=.036-.003*Y;float dk=smoothstep(r,r-.0016,a),al=smoothstep(.24,.6,S.y);vec3 sic=mix(vec3(1.,.42,.12)*2.2,vec3(1.,.93,.78)*7.,al);sic=mix(sic*vec3(1.,.72,.55),sic,smoothstep(-r,r,q.y-S.y-U));vec3 ay=mix(sic,C*1.5,Y);c+=C*exp(-a*13.)*.34*(1.-.6*Y);if(Y>.5)ay*=.72+.4*fb(q*34.);c=mix(c,ay,dk*.96);
   vec3 k=texture2D(K,kc(q)).rgb;if(q.y-U<.598){float sis=smoothstep(.11,0.,q.y-U);c=mix(c,mix(uz,H*.8,sis*(.3+.4*F)),k.r*.93);c=mix(c,yk,k.g);c+=vec3(1.,.66,.28)*k.b*L*1.25;}
@@ -27,7 +27,7 @@ void main(){vec2 q=(gl_FragCoord.xy-.5*R)/R.y;vec3 d=normalize(vec3(q.x,q.y-U,1.
   vec3 l=vec3(0.);for(int i=0;i<5;i++){float fi=float(i);float yl=dy*(.25+fi*.17);l+=texture2D(K,kc(vec2(q.x+N.x*(.012+dy*.14),U+yl))).b*max(step(.44,q.x),smoothstep(.032,.02,yl));}c+=vec3(1.,.6,.25)*l*L*.17*(.35+b);
   vec3 nk=texture2D(K,vec2(q.x/2.4+.5,(q.y-U)/.6)).rgb;c=mix(c,H*.95,exp(-dy*30.)*(.4+.35*F));}
  c*=1.12;c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14);c=pow(clamp(c,0.,1.),vec3(.4545));c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,1.12);
- c*=1.-.34*pow(length(q*vec2(.62,.95)),2.4);c+=(h(gl_FragCoord.xy+fract(T))-.5)/160.;gl_FragColor=vec4(c,1.);}`;
+ c*=1.-.34*pow(length(o*vec2(.62,.95)),2.4);c+=(h(gl_FragCoord.xy+fract(T))-.5)/160.;gl_FragColor=vec4(c,1.);}`;
 /* Siluet dokusu: R uzak şehir, G Kız Kulesi, B ışıklar */
 function siluet(o=1){const W=4096,B=1024,k=document.createElement('canvas');k.width=W*o;k.height=B*o;const x=k.getContext('2d');x.scale(o,o);x.fillStyle='#000';x.fillRect(0,0,W,B);x.globalCompositeOperation='lighter';let r=11;const rn=()=>(r=r*16807%2147483647)/2147483647,X=q=>(q/2.4+.5)*W,E=W/2.4,yy=v=>B-v*E;
  const uzak='#f00',isik=(a,b,s=2.4,g=1)=>{const d=x.createRadialGradient(a,b,0,a,b,s*2.6);d.addColorStop(0,`rgba(0,0,255,${g})`);d.addColorStop(.35,`rgba(0,0,255,${g*.55})`);d.addColorStop(1,'rgba(0,0,255,0)');x.fillStyle=d;x.fillRect(a-s*3,b-s*3,s*6,s*6)};
@@ -61,15 +61,15 @@ const Sahne={calis:false,say:0,t0:performance.now(),son:0,
   const y=(t,s)=>{const o=g.createShader(t);g.shaderSource(o,s);g.compileShader(o);if(!g.getShaderParameter(o,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(o));return o},p=g.createProgram();try{g.attachShader(p,y(g.VERTEX_SHADER,VS));g.attachShader(p,y(g.FRAGMENT_SHADER,FS));g.linkProgram(p)}catch(e){console.error(e.message);this.g=null;return document.documentElement.classList.add('gokyok')}g.useProgram(p);
   g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.bindAttribLocation(p,0,'a');const a=g.getAttribLocation(p,'a');g.enableVertexAttribArray(a);g.vertexAttribPointer(a,2,g.FLOAT,false,0,0);
   g.bindTexture(g.TEXTURE_2D,g.createTexture());g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,true);
-  this.u={};for(const n of['R','S','T','Y','A','F','L','Z','H','C','D'])this.u[n]=g.getUniformLocation(p,n);c.addEventListener('webglcontextlost',e=>{e.preventDefault();this.g=null;document.documentElement.classList.add('gokyok')});new ResizeObserver(()=>{this.boy();this.ciz()}).observe(c);this.boy()},
+  this.u={};for(const n of['R','S','T','Y','A','F','L','X','Z','H','C','D'])this.u[n]=g.getUniformLocation(p,n);c.addEventListener('webglcontextlost',e=>{e.preventDefault();this.g=null;document.documentElement.classList.add('gokyok')});new ResizeObserver(()=>{this.boy();this.ciz()}).observe(c);this.boy()},
  /* Ekranın gerçek pikseli kadar çizer (4K'ya kadar). Büyük ekranda şehir dokusu da iki kat ayrıntılı üretilir. */
  kademe:0,kalite:'oto',
  boy(){const c=this.c,g=this.g;if(!g)return;const enc=this.kalite==='hafif'?2.1e6:8.3e6,d=Math.min(devicePixelRatio,this.kalite==='hafif'?1:2),o=Math.min(d,Math.sqrt(enc/Math.max(1,c.clientWidth*c.clientHeight)));
   const w=Math.max(2,Math.round(c.clientWidth*o)),h=Math.max(2,Math.round(c.clientHeight*o));if(c.width!==w||c.height!==h){c.width=w;c.height=h}
-  const t=w>1700&&g.getParameter(g.MAX_TEXTURE_SIZE)>=8192?2:1;if(!(this.dk>=t)){this.dk=t;g.texImage2D(g.TEXTURE_2D,0,g.RGB,g.RGB,g.UNSIGNED_BYTE,siluet(t));g.generateMipmap(g.TEXTURE_2D);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE)}},
+  const t=(w>1700||h>1500)&&g.getParameter(g.MAX_TEXTURE_SIZE)>=8192?2:1;if(!(this.dk>=t)){this.dk=t;g.texImage2D(g.TEXTURE_2D,0,g.RGB,g.RGB,g.UNSIGNED_BYTE,siluet(t));g.generateMipmap(g.TEXTURE_2D);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE)}},
  kaliteSec(k){if(k===this.kalite)return;this.kalite=k;this.kademe=0;this.yavas=false;this.say=this.top=0;if(this.g){this.boy();this.ciz()}},
  ayarla(o){this.o=o;if(!this.calis)this.ciz()},
- ciz(){const g=this.g,o=this.o;if(!g||!o)return;const u=this.u,l=x=>{const v=parseInt(x.slice(1),16);return[v>>16,v>>8&255,v&255].map(i=>(i/255)**2.2)};g.viewport(0,0,this.c.width,this.c.height);g.uniform2f(u.R,this.c.width,this.c.height);g.uniform2f(u.S,...o.gunes);g.uniform1f(u.T,40+(performance.now()-this.t0)/1000);g.uniform1f(u.Y,o.yildiz);g.uniform1f(u.A,o.kutup);g.uniform1f(u.F,o.sis);g.uniform1f(u.L,o.isik);g.uniform3f(u.Z,...l(o.z));g.uniform3f(u.H,...l(o.h));g.uniform3f(u.C,...l(o.c));g.uniform3f(u.D,...l(o.d));g.drawArrays(g.TRIANGLES,0,3)},
+ ciz(){const g=this.g,o=this.o;if(!g||!o)return;const u=this.u,l=x=>{const v=parseInt(x.slice(1),16);return[v>>16,v>>8&255,v&255].map(i=>(i/255)**2.2)};g.viewport(0,0,this.c.width,this.c.height);g.uniform2f(u.R,this.c.width,this.c.height);g.uniform2f(u.S,...o.gunes);g.uniform1f(u.T,40+(performance.now()-this.t0)/1000);g.uniform1f(u.Y,o.yildiz);g.uniform1f(u.A,o.kutup);g.uniform1f(u.F,o.sis);g.uniform1f(u.L,o.isik);g.uniform1f(u.X,o.kay||0);g.uniform3f(u.Z,...l(o.z));g.uniform3f(u.H,...l(o.h));g.uniform3f(u.C,...l(o.c));g.uniform3f(u.D,...l(o.d));g.drawArrays(g.TRIANGLES,0,3)},
  oynat(b){b=b&&!matchMedia('(prefers-reduced-motion:reduce)').matches&&!document.hidden&&!this.yavas;if(b===this.calis)return;this.calis=b;this.say=this.top=0;this.bas=performance.now();
   /* Zorlanırsa yalnız kare hızını düşürür, netlik hiç azalmaz; yetmezse tam netlikte sabit resme döner */
   const f=t=>{if(!this.calis)return;requestAnimationFrame(f);const ara=this.kalite==='oto'?[33,50,66][this.kademe]||66:33,f0=t-this.son;if(f0<ara-3)return;this.son=t;
