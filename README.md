@@ -3,3 +3,7 @@ Chromium tabanlı (Electron) Windows tarayıcısı. Kurulum dosyası [Sürümler
 
 `npm ci`, `npm start` ile çalışır. Actions > Windows > Run workflow, Windows'ta dener, derler ve package.json'daki sürümü yayınlar.
 Reklam engelleme listeleri EasyList, EasyPrivacy ve uBlock Origin projelerine aittir (GPLv3 / CC BY-SA).
+
+Zararlı adres listeleri: [USOM](https://github.com/elliotwutingfeng/USOM-Blocklists) (BSD-3-Clause derleme) ve [Phishing.Database](https://github.com/Phishing-Database/Phishing.Database) (MIT). Bilgisayara iner, gezilen adres dışarı gönderilmez.
+Çeviri: [Bergamot](https://github.com/browsermt/bergamot-translator) motoru ve Mozilla'nın Firefox çeviri modelleri (MPL-2.0).
+`motor.yml` haftada iki kez yeni Electron sürümüne bakar; Windows denemeleri geçerse yeni sürümü kendisi yayınlar.

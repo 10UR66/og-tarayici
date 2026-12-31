@@ -1,6 +1,6 @@
 {
  "name": "og-tarayici",
- "version": "0.5.0",
+ "version": "0.6.0",
  "description": "OG Tarayıcı",
  "main": "src/main.js",
  "scripts": {
@@ -14,7 +14,8 @@
   "electron": "^45.8.3",
   "electron-builder": "^26.18.0",
   "esbuild": "^0.28.2",
-  "lucide-static": "^1.97.0"
+  "lucide-static": "^1.97.0",
+  "@browsermt/bergamot-translator": "^0.4.9"
  },
  "dependencies": {
   "@fontsource-variable/geist": "^6.0.2",

@@ -1,0 +1,33 @@
+/* Zararlı site uyarısı. Listeler bilgisayara indirilir, bakma işi burada yapılır: gezilen adres hiçbir yere gönderilmez. */
+const fs = require('fs'), path = require('path'), { createHash } = require('crypto'), { Worker } = require('worker_threads');
+const H = 'https://raw.githubusercontent.com/', P = H + 'Phishing-Database/Phishing.Database/master/phishing-domains-ACTIVE/';
+const KAYNAK = [
+  { id: 'usom', ad: "Türkiye'nin siber güvenlik kurumunun (USOM) zararlı adres listesinde", parca: async () => [H + 'elliotwutingfeng/USOM-Blocklists/main/urls.txt'], bas: H + 'elliotwutingfeng/USOM-Blocklists/main/urls.txt' },
+  { id: 'kimlikavi', ad: 'uluslararası kimlik avı listesinde (Phishing.Database)', bas: P + 'phishing-domains-ACTIVE1.txt', parca: async al => { const t = await (await al(P + 'phishing-domains-ACTIVE.manifest.txt')).text(); return [...new Set(t.split('\n').map(x => x.trim()).filter(x => /^phishing-domains-ACTIVE\d+\.txt$/.test(x)))].map(x => P + x); } }];
+/* Herkesin sayfa açtığı ortak adresler: içlerinden biri kötü diye hepsi kapatılmaz */
+const ORTAK = 'google.com google.com.tr docs.google.com drive.google.com sites.google.com forms.gle youtube.com facebook.com instagram.com whatsapp.com t.me telegram.org x.com twitter.com t.co linkedin.com github.com raw.githubusercontent.com github.io gitlab.io netlify.app vercel.app web.app firebaseapp.com pages.dev workers.dev r2.dev blogspot.com wordpress.com weebly.com weeblysite.com wixsite.com wixstudio.io webflow.io godaddysites.com framer.app framer.website notion.site glitch.me herokuapp.com onrender.com azurewebsites.net windows.net cloudfront.net amazonaws.com s3.amazonaws.com dropbox.com mediafire.com mega.nz wetransfer.com discord.com discord.gg pastebin.com bit.ly tinyurl.com cutt.ly shorturl.at is.gd rb.gy ngrok.io ngrok-free.app duckdns.org 000webhostapp.com epizy.com rf.gd translate.goog sharepoint.com microsoft.com live.com office.com apple.com icloud.com wikipedia.org com.tr org.tr net.tr edu.tr bel.tr k12.tr web.tr gen.tr av.tr dr.tr info.tr biz.tr co.uk com.br com.au'.split(' ');
+const ortak = new Set(ORTAK), anahtar = h => createHash('sha1').update(h).digest().readBigUInt64LE(0);
+const var_ = (a, k) => { let x = 0, y = a.length - 1; while (x <= y) { const o = (x + y) >> 1; if (a[o] === k) return true; a[o] < k ? x = o + 1 : y = o - 1; } return false; };
+class Zararli {
+  constructor(klasor, isci, al) { this.klasor = klasor; this.isci = isci; this.al = al; this.l = []; this.bellek = new Map(); try { this.b = JSON.parse(fs.readFileSync(path.join(klasor, 'bilgi.json'), 'utf8')); } catch { this.b = {}; } this.yukle(); }
+  yukle() { this.l = KAYNAK.map(k => { try { const b = fs.readFileSync(path.join(this.klasor, k.id + '.bin')); return { k, a: new BigUint64Array(b.buffer.slice(b.byteOffset, b.byteOffset + (b.length & ~7))) }; } catch { return null; } }).filter(Boolean); this.bellek.clear(); }
+  get bilgi() { return { n: this.l.reduce((t, x) => t + x.a.length, 0), z: Math.max(0, ...Object.values(this.b).map(x => x.bak || 0)) }; }
+  /* zararlıysa listedeki kaynağı, değilse null döner */
+  bak(u) { let h; try { const x = new URL(u); if (!/^(https?|wss?):$/.test(x.protocol)) return null; h = x.hostname.replace(/^www\./, '').replace(/\.$/, ''); } catch { return null; } if (/(^|\.)gov\.tr$/.test(h) || !h.includes('.')) return null;
+    if (this.bellek.has(h)) return this.bellek.get(h); let s = null; const p = /^[\d.]+$/.test(h) ? [h] : h.split('.').map((_, i, a) => a.slice(i).join('.')).filter(x => x.includes('.') && !ortak.has(x));
+    for (const x of p) { const k = anahtar(x), b = this.l.find(y => var_(y.a, k)); if (b) { s = { h, kaynak: b.k.ad }; break; } } if (this.bellek.size > 5000) this.bellek.clear(); this.bellek.set(h, s); return s; }
+  async guncelle(zorla) { if (this.suren) return this.suren; this.suren = (async () => { for (const k of KAYNAK) { const b = this.b[k.id] || {}; if (!zorla && Date.now() - (b.bak || 0) < 10 * 36e5 && fs.existsSync(path.join(this.klasor, k.id + '.bin'))) continue;
+    try { const al = async (u, o) => { const r = await this.al(u, { signal: AbortSignal.timeout(120000), ...o }); if (!r.ok && r.status !== 304) throw Error(r.status + ' ' + u); return r; };
+      const ilk = await al(k.bas, b.etag ? { headers: { 'If-None-Match': b.etag }, cache: 'no-store' } : { cache: 'no-store' }); if (ilk.status === 304) { this.b[k.id] = { ...b, bak: Date.now() }; continue; }
+      const m = [await ilk.text()]; for (const u of await k.parca(al)) if (u !== k.bas) m.push(await (await al(u)).text()); const y = path.join(this.klasor, k.id + '.bin'); fs.mkdirSync(this.klasor, { recursive: true });
+      const n = await new Promise((t, r) => { const w = new Worker(this.isci, { workerData: { metinler: m, ortak: ORTAK, cikti: y } }); w.once('message', t); w.once('error', r); w.once('exit', () => r(Error('liste işçisi durdu'))); });
+      if (n < 1000 || n < (b.n || 0) / 2) throw Error(`liste beklenenden kısa: ${n}`); fs.renameSync(y + '.gecici', y); this.b[k.id] = { etag: ilk.headers.get('etag') || '', n, bak: Date.now() }; this.yukle();
+    } catch (h) { console.log('zararlı listesi', k.id, h.message); } }
+    try { fs.mkdirSync(this.klasor, { recursive: true }); fs.writeFileSync(path.join(this.klasor, 'bilgi.json'), JSON.stringify(this.b)); } catch {} })().finally(() => { this.suren = null; }); return this.suren; }
+}
+/* Adı bankaya ya da resmî kuruma benzeyen ama onların olmayan adresler (engellenmez, uyarılır) */
+const RESMI = { ziraatbank: 'ziraatbank.com.tr', garantibbva: 'garantibbva.com.tr', yapikredi: 'yapikredi.com.tr', akbank: 'akbank.com', vakifbank: 'vakifbank.com.tr', halkbank: 'halkbank.com.tr', denizbank: 'denizbank.com', qnbfinans: 'qnb.com.tr', kuveytturk: 'kuveytturk.com.tr', turkiyefinans: 'turkiyefinans.com.tr', edevlet: 'turkiye.gov.tr', 'e-devlet': 'turkiye.gov.tr', enabiz: 'enabiz.gov.tr' };
+const GERCEK = /(^|\.)(ziraatbank\.com\.tr|garantibbva\.(com\.tr|com)|garanti\.com\.tr|yapikredi\.com\.tr|yapikredi[a-z]*\.com\.tr|akbank\.com|akbank\.com\.tr|vakifbank\.com\.tr|halkbank\.(com\.tr|mk|rs)|denizbank\.com|denizbank\.(at|de)|qnbfinansbank\.com|qnb\.com\.tr|kuveytturk\.com\.tr|turkiyefinans\.com\.tr|gov\.tr|edu\.tr)$/;
+const benzer = h => { h = h.toLowerCase(); if (GERCEK.test(h)) return null; const k = Object.keys(RESMI).find(x => RegExp('(^|[^a-z])' + x).test(h)); return k ? RESMI[k] : null; };
+const RISKLI = /\.(exe|msi|msix|appx|scr|bat|cmd|com|pif|vbs|vbe|js|jse|wsf|wsh|hta|ps1|jar|lnk|reg|iso|img|dll|cpl|msc|xlsm|xlam|docm|pptm)$/i;
+module.exports = { Zararli, benzer, RISKLI, ortak };

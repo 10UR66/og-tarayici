@@ -1,5 +1,6 @@
-- Yan panel: pano, WhatsApp ya da istediğin site sağda hep açık
-- Ekranı üçe ve dörde bölme
-- Fare hareketleri
-- Sesli okuma (Ctrl+Shift+U)
-- ChatGPT ya da Claude panelde, kendi hesabınla
+- Zararlı site uyarısı: USOM ve uluslararası listelerdeki yaklaşık 880 bin adres açılmadan durdurulur
+- Bankaya ya da e-Devlet'e benzeyen sahte adreslerde uyarı
+- Sayfa içinde Türkçeye çeviri: bilgisayarında yapılır, yazı dışarı gitmez, tek tıkla aslına döner
+- Adres doldurma: bir kere yaz, formlar tek tıkla dolsun
+- İndirilen programlar açılmadan önce onay ister, Windows'un kendi denetimi de devreye girer
+- Tarayıcı motorunun güvenlik güncellemeleri haftada iki kez kendiliğinden denetlenir

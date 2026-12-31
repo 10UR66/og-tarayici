@@ -2,7 +2,7 @@ name: Windows
 on:
   push:
     branches: [main]
-  workflow_dispatch: # Actions sayfasındaki 'Run workflow' düğmesi: dener, derler, yayınlar
+  workflow_dispatch: # Actions sayfasındaki 'Run workflow' düğmesi: dener, derler, yayınlar. Haftalık motor işi de bunu çağırır
 concurrency:
   group: ${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
@@ -37,6 +37,17 @@ jobs:
           Get-Content "$env:TEMP\og\veri\hata.txt" -ErrorAction SilentlyContinue
           $g=@($l -match 'GEÇTİ').Count; $k=@($l -match '^KALDI|^HATA|^YAKALAN|^RED').Count
           echo "Gecen $g, kalan $k"; if ($k -gt 0 -or $g -lt 40) { exit 1 }
+      - name: Gercek internetle dene
+        shell: pwsh
+        run: |
+          $env:OG_DENEME="$env:TEMP\og\veri2"; $env:OG_TEST="$pwd\test\canli.js"
+          $p=Start-Process node_modules\electron\dist\electron.exe -ArgumentList '--enable-unsafe-swiftshader','--use-angle=swiftshader','--ignore-gpu-blocklist','--enable-logging','.' -RedirectStandardOutput "$env:TEMP\og\canli-log.txt" -RedirectStandardError "$env:TEMP\og\canli-hata.txt" -PassThru
+          if (!$p.WaitForExit(720000)) { $p.Kill(); echo "SURE DOLDU" }
+          [Console]::OutputEncoding=[Text.Encoding]::UTF8; $l=Get-Content "$env:TEMP\og\canli.txt" -Encoding utf8; $l
+          Get-Content "$env:TEMP\og\veri2\hata.txt" -ErrorAction SilentlyContinue
+          Get-Content "$env:TEMP\og\canli-log.txt","$env:TEMP\og\canli-hata.txt" -Encoding utf8 -ErrorAction SilentlyContinue | Select-String 'ceviri|zararl|magaza|Unrecognized manifest|Permission' | Select -First 25 | % { $_.Line }
+          # liste, çeviri ve eklenti sunucularının anlık kesintisi yayını durdurmaz; program hatası durdurur
+          if (@($l -match '^RED|^YAKALAN').Count -gt 0 -or !($l -match 'BİTTİ')) { exit 1 }
       - name: Kurulumu derle
         run: npm run exe
       - name: Kur ve ac
@@ -91,3 +102,11 @@ jobs:
           Get-Process 'OG Tarayici' | ? MainWindowHandle -ne 0 | % { $_.CloseMainWindow() } | Out-Null
           for ($i=0; $i -lt 24 -and (Get-ItemProperty $a -ErrorAction SilentlyContinue).DisplayVersion -eq '0.0.1'; $i++) { Start-Sleep 5 }
           $s=(Get-ItemProperty $a).DisplayVersion; echo "Sonra: $s"; if ($s -ne $beklenen) { Get-Content "$env:APPDATA\OG Tarayici\hata.txt" -ErrorAction SilentlyContinue; exit 1 }
+  dala-isle: # haftalık motor güncellemesi her denemeden geçtiyse ana dala alınır
+    if: github.event_name == 'workflow_dispatch' && startsWith(github.ref_name, 'motor/')
+    needs: guncelleme-testi
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: git push origin HEAD:main && git push origin --delete "$GITHUB_REF_NAME"
