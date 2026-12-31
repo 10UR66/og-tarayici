@@ -2,9 +2,9 @@ name: Windows
 on:
   push:
     branches: [main]
-    tags: ['v*']
+  workflow_dispatch: # Actions sayfasındaki 'Run workflow' düğmesi: dener, derler, yayınlar
 concurrency:
-  group: ${{ github.ref }}
+  group: ${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 permissions:
   contents: write
@@ -60,15 +60,15 @@ jobs:
           name: test-ekranlari
           path: ekran
       - name: Yayinla
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'workflow_dispatch'
         shell: pwsh
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          $v="${{ github.ref_name }}"; if ("v$((Get-Content package.json -Raw | ConvertFrom-Json).version)" -ne $v) { echo "surum etiketi uyusmuyor"; exit 1 }
+          $v="v$((Get-Content package.json -Raw | ConvertFrom-Json).version)"
           gh release view $v *> $null; if ($LASTEXITCODE -eq 0) { echo 'Bu surum zaten yayinda'; exit 0 }
-          gh release create $v (Get-ChildItem dist\OG-Tarayici-Kurulum-*.exe).FullName dist\latest.yml --title "OG Tarayici $($v.Substring(1))" --notes-file YENILIKLER.md
+          gh release create $v (Get-ChildItem dist\OG-Tarayici-Kurulum-*.exe).FullName dist\latest.yml --title "OG Tarayıcı $($v.Substring(1))" --notes-file YENILIKLER.md --target ${{ github.sha }}
   guncelleme-testi:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'workflow_dispatch'
     needs: derle
     runs-on: windows-2022
     timeout-minutes: 25
@@ -80,6 +80,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - shell: pwsh
         run: |
+          $beklenen=(Get-Content package.json -Raw | ConvertFrom-Json).version
           if (!(Test-Path $env:MAKENSIS)) { choco install nsis -y --no-progress }
           npm ci; npm version 0.0.1 --no-git-tag-version; npm run exe
           Start-Process (Get-ChildItem dist\OG-Tarayici-Kurulum-0.0.1.exe).FullName -ArgumentList '/S' -Wait
@@ -89,4 +90,4 @@ jobs:
           Start-Sleep 8; Get-ChildItem "$env:LOCALAPPDATA\og-tarayici-updater" -Recurse -ErrorAction SilentlyContinue | Select FullName,Length
           Get-Process 'OG Tarayici' | ? MainWindowHandle -ne 0 | % { $_.CloseMainWindow() } | Out-Null
           for ($i=0; $i -lt 24 -and (Get-ItemProperty $a -ErrorAction SilentlyContinue).DisplayVersion -eq '0.0.1'; $i++) { Start-Sleep 5 }
-          $s=(Get-ItemProperty $a).DisplayVersion; echo "Sonra: $s"; if ("v$s" -ne "${{ github.ref_name }}") { exit 1 }
+          $s=(Get-ItemProperty $a).DisplayVersion; echo "Sonra: $s"; if ($s -ne $beklenen) { Get-Content "$env:APPDATA\OG Tarayici\hata.txt" -ErrorAction SilentlyContinue; exit 1 }
