@@ -27,7 +27,7 @@ jobs:
       - name: Gercek internetle dene
         shell: pwsh
         run: |
-          $env:OG_DENEME="$env:TEMP\og\veri2"; $env:OG_TEST="$pwd\test\canli.js"
+          mkdir "$env:TEMP\og" -Force | Out-Null; $env:OG_DENEME="$env:TEMP\og\veri2"; $env:OG_TEST="$pwd\test\canli.js"
           $p=Start-Process node_modules\electron\dist\electron.exe -ArgumentList '--enable-unsafe-swiftshader','--use-angle=swiftshader','--ignore-gpu-blocklist','--enable-logging','.' -RedirectStandardOutput "$env:TEMP\og\canli-log.txt" -RedirectStandardError "$env:TEMP\og\canli-hata.txt" -PassThru
           if (!$p.WaitForExit(720000)) { $p.Kill(); echo "SURE DOLDU" }
           [Console]::OutputEncoding=[Text.Encoding]::UTF8; $l=Get-Content "$env:TEMP\og\canli.txt" -Encoding utf8; $l
@@ -39,4 +39,4 @@ jobs:
         if: always()
         shell: bash
         run: |
-          mkdir /tmp/e; cp "$(cygpath "$TEMP")"/og/*.png /tmp/e/ || true; cd /tmp/e; git init -q -b ekran; git add -A; git -c user.name=x -c user.email=x@x commit -qm ekran; git push -qf "https://x:${{ github.token }}@github.com/${{ github.repository }}" ekran
+          mkdir /tmp/e; cp "$(cygpath "$RUNNER_TEMP")"/../../og/*.png "$(cygpath "$USERPROFILE")"/AppData/Local/Temp/og/*.png /tmp/e/ || true; cd /tmp/e; git init -q -b ekran; git add -A; git -c user.name=x -c user.email=x@x commit -qm ekran; git push -qf "https://x:${{ github.token }}@github.com/${{ github.repository }}" ekran
