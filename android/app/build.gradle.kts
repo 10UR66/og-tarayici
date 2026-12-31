@@ -7,11 +7,12 @@ android {
     compileSdk = 36
     defaultConfig {
         applicationId = "tr.com.onurgorgulu.ogtarayici"; minSdk = 26; targetSdk = 36
-        versionCode = 1; versionName = "1.0.0"
+        versionCode = 1; versionName = (findProperty("surum") as String?) ?: "1.0.0"
         buildConfigField("String", "GUNCEL", "\"https://raw.githubusercontent.com/10UR66/og-tarayici/main/ota/\"")
     }
     signingConfigs { if (ks.isNotEmpty()) create("release") { storeFile = file(ks.getProperty("storeFile")); storePassword = ks.getProperty("storePassword"); keyAlias = ks.getProperty("keyAlias"); keyPassword = ks.getProperty("keyPassword") } }
-    buildTypes { release { isMinifyEnabled = true; isShrinkResources = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "kurallar.pro"); signingConfig = signingConfigs.findByName("release") } }
+    buildTypes { debug { isMinifyEnabled = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "kurallar.pro") }
+        release { isMinifyEnabled = true; isShrinkResources = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "kurallar.pro"); signingConfig = signingConfigs.findByName("release") } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     buildFeatures { buildConfig = true }
     lint { checkReleaseBuilds = false }

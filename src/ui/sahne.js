@@ -64,7 +64,7 @@ const Sahne={calis:false,say:0,t0:performance.now(),son:0,
   this.u={};for(const n of['R','S','T','Y','A','F','L','X','Z','H','C','D'])this.u[n]=g.getUniformLocation(p,n);c.addEventListener('webglcontextlost',e=>{e.preventDefault();this.g=null;document.documentElement.classList.add('gokyok')});new ResizeObserver(()=>{this.boy();this.ciz()}).observe(c);this.boy()},
  /* Ekranın gerçek pikseli kadar çizer (4K'ya kadar). Büyük ekranda şehir dokusu da iki kat ayrıntılı üretilir. */
  kademe:0,kalite:'oto',
- boy(){const c=this.c,g=this.g;if(!g)return;const enc=this.kalite==='hafif'?2.1e6:8.3e6,d=Math.min(devicePixelRatio,this.kalite==='hafif'?1:2),o=Math.min(d,Math.sqrt(enc/Math.max(1,c.clientWidth*c.clientHeight)));
+ boy(){const c=this.c,g=this.g;if(!g)return;const enc=this.kalite==='hafif'?2.1e6:8.3e6,d=Math.min(devicePixelRatio,this.kalite==='hafif'?1:3.5),o=Math.min(d,Math.sqrt(enc/Math.max(1,c.clientWidth*c.clientHeight)));
   const w=Math.max(2,Math.round(c.clientWidth*o)),h=Math.max(2,Math.round(c.clientHeight*o));if(c.width!==w||c.height!==h){c.width=w;c.height=h}
   const t=(w>1700||h>1500)&&g.getParameter(g.MAX_TEXTURE_SIZE)>=8192?2:1;if(!(this.dk>=t)){this.dk=t;g.texImage2D(g.TEXTURE_2D,0,g.RGB,g.RGB,g.UNSIGNED_BYTE,siluet(t));g.generateMipmap(g.TEXTURE_2D);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE)}},
  kaliteSec(k){if(k===this.kalite)return;this.kalite=k;this.kademe=0;this.yavas=false;this.say=this.top=0;if(this.g){this.boy();this.ciz()}},
