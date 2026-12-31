@@ -13,15 +13,17 @@ import org.json.JSONObject;
 final class Koruma {
     static final String H = "https://raw.githubusercontent.com/", P = H + "Phishing-Database/Phishing.Database/master/phishing-domains-ACTIVE/";
     static final String[] AD = {"Türkiye'nin siber güvenlik kurumunun (USOM) zararlı adres listesinde", "uluslararası kimlik avı listesinde (Phishing.Database)"}, ID = {"usom", "kimlikavi"};
-    final File dizin; final long[][] liste = new long[2][]; final Set<String> ortak = new HashSet<>(), hep = new HashSet<>(), ucuncu = new HashSet<>();
+    final File dizin; final long[][] liste = new long[2][]; volatile Set<String> ortak = new HashSet<>(), hep = new HashSet<>(), ucuncu = new HashSet<>(); final Context c;
     final Map<String, Integer> bellek = new ConcurrentHashMap<>(); JSONObject bilgi = new JSONObject(); volatile boolean suruyor;
 
-    Koruma(Context c) {
-        dizin = new File(c.getFilesDir(), "zararli");
+    Koruma(Context c) { this.c = c; dizin = new File(c.getFilesDir(), "zararli");
+    }
+    /** Listeler arka planda okunur, açılışı bekletmez. */
+    void hazirla() { Set<String> ortak = new HashSet<>(), hep = new HashSet<>(80000), ucuncu = new HashSet<>(80000);
         try { bilgi = new JSONObject(new String(Ag.oku(new File(dizin, "bilgi.json")), StandardCharsets.UTF_8)); } catch (Exception e) { }
         try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getAssets().open("kabuk/ortak.txt")))) { for (String s; (s = r.readLine()) != null; ) if (!s.isEmpty()) ortak.add(s); } catch (IOException e) { }
         try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getAssets().open("kabuk/reklam.txt")))) { for (String s; (s = r.readLine()) != null; ) if (s.length() > 1) (s.charAt(0) == '3' ? ucuncu : hep).add(s.substring(1)); } catch (IOException e) { }
-        for (int i = 0; i < 2; i++) yukle(i);
+        this.ortak = ortak; this.hep = hep; this.ucuncu = ucuncu; for (int i = 0; i < 2; i++) yukle(i);
     }
     void yukle(int i) { try { LongBuffer b = ByteBuffer.wrap(Ag.oku(new File(dizin, ID[i] + ".bin"))).asLongBuffer(); long[] a = new long[b.remaining()]; b.get(a); liste[i] = a; bellek.clear(); } catch (IOException e) { } }
     static long ozet(MessageDigest m, String h) { return ByteBuffer.wrap(m.digest(h.getBytes(StandardCharsets.UTF_8))).getLong(); }

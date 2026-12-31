@@ -5,7 +5,7 @@
 body{font:400 16px/1.35 Geist,Roboto,sans-serif;color:#fff;-webkit-user-select:none;user-select:none;letter-spacing:-.011em}
 button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-user-select:none}button:focus-visible{outline:2px solid var(--mv);outline-offset:2px}
 input,select{font:inherit;color:inherit}.sm{fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;flex:none}
-#gok{position:fixed;inset:0;width:100%;height:100%;display:none}.ana #gok{display:block}.ana.gokyok #gok,.gokyok #gok{display:none}
+#gok{position:fixed;inset:0;width:100%;height:100%;display:none;background:linear-gradient(180deg,var(--z),var(--h) 66%,var(--d) 67%,#050a16)}.ana #gok{display:block}.ana.gokyok #gok,.gokyok #gok{display:none}
 body:not(.ana){background:linear-gradient(180deg,color-mix(in oklab,var(--z) 72%,#060a16) 0,#0a1020 130px,#0a1020 calc(100% - 200px),color-mix(in oklab,var(--d) 70%,#0a1020))}
 body.gizli{background:linear-gradient(180deg,#241a38,#120d1e)}body.ana,body.kati:not(.ana){background:transparent}.gokyok body.ana{background:linear-gradient(180deg,var(--z),var(--h) 64%,var(--d) 66%,#050a16)}
 /* başlangıç */

@@ -73,4 +73,4 @@ const Sahne={calis:false,say:0,t0:performance.now(),son:0,
  oynat(b){b=b&&!matchMedia('(prefers-reduced-motion:reduce)').matches&&!document.hidden&&!this.yavas;if(b===this.calis)return;this.calis=b;this.say=this.top=0;this.bas=performance.now();
   /* Zorlanırsa yalnız kare hızını düşürür, netlik hiç azalmaz; yetmezse tam netlikte sabit resme döner */
   const f=t=>{if(!this.calis)return;requestAnimationFrame(f);const ara=this.kalite==='oto'?[33,50,66][this.kademe]||66:33,f0=t-this.son;if(f0<ara-3)return;this.son=t;
-   if(this.kalite!=='yuksek'&&t-this.bas>2500&&f0<1000){this.top+=f0;if(++this.say>=40){const o=this.top/this.say;this.say=this.top=0;if(o>ara*1.55){if(++this.kademe>2){this.kademe=0;this.yavas=true;this.calis=false}this.boy()}}}this.ciz()};if(b)requestAnimationFrame(f)}};
+   if(this.kalite!=='yuksek'&&t-this.bas>2500&&f0<1000){this.top+=f0;++this.say;if(this.say>=6&&this.top/this.say>ara*3.2){this.kademe=0;this.yavas=true;this.calis=false}else if(this.say>=40){const o=this.top/this.say;this.say=this.top=0;if(o>ara*1.55){if(++this.kademe>2){this.kademe=0;this.yavas=true;this.calis=false}this.boy()}}}this.ciz()};if(b)requestAnimationFrame(f)}};

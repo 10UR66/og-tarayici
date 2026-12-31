@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
         kabuk.setWebChromeClient(new WebChromeClient() { @Override public boolean onConsoleMessage(ConsoleMessage m) { android.util.Log.i("OGKabuk", m.message() + " " + m.sourceId() + ":" + m.lineNumber()); return true; } });
         kok.addView(kabuk, new FrameLayout.LayoutParams(-1, -1)); kok.setOnApplyWindowInsetsListener((v, i) -> { kenar(i); return i; });
         sekmeleriOku(); niyet(getIntent()); kabuk.loadUrl(KOK + "kabuk/index.html");
-        isci.execute(() -> { koruma.guncelle(false); yayOrtak(); }); ui.postDelayed(() -> guncelBak(false), 6000);
+        isci.execute(() -> { koruma.hazirla(); yayOrtak(); ui.postDelayed(() -> isci.execute(() -> { koruma.guncelle(false); yayOrtak(); }), 5000); }); ui.postDelayed(() -> guncelBak(false), 6000);
     }
     static WebResourceResponse bos() { return new WebResourceResponse("text/plain", "utf-8", 403, "Engellendi", new HashMap<>(), new ByteArrayInputStream(new byte[0])); }
     WebResourceResponse resimVer(String yol) { String id = yol.replaceAll("[^a-z0-9-]", ""); try { return new WebResourceResponse("image/jpeg", null, new FileInputStream(new File(getCacheDir(), "resim/" + id))); } catch (IOException e) { } FutureTask<byte[]> f = new FutureTask<>(() -> { Sekme s = bul(id); if (s == null || s.resim == null) return null; ByteArrayOutputStream o = new ByteArrayOutputStream(); s.resim.compress(Bitmap.CompressFormat.JPEG, 90, o); return o.toByteArray(); }); ui.post(f); try { byte[] b = f.get(2, TimeUnit.SECONDS); if (b != null) return new WebResourceResponse("image/jpeg", null, new ByteArrayInputStream(b)); } catch (Exception e) { } return bos(); }
