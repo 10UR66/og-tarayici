@@ -1,6 +1,5 @@
-- Büyük ekranda arayüz de büyüyor (Ayarlar > Arayüz boyutu)
-- Manzaranın netliği hiçbir durumda düşmüyor
-- Yüksek çözünürlüklü sekme önizlemeleri ve site simgeleri
-- Göz at: Shift + tık ile bağlantıyı sekme açmadan kartta gör
-- Odak modu (Ctrl+F10): yalnız sayfa kalır
-- Yenilenen başlangıç, sekme vitrini, ayarlar ve geçmiş
+- Yan panel: pano, WhatsApp ya da istediğin site sağda hep açık
+- Ekranı üçe ve dörde bölme
+- Fare hareketleri
+- Sesli okuma (Ctrl+Shift+U)
+- ChatGPT ya da Claude panelde, kendi hesabınla

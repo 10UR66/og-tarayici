@@ -36,3 +36,15 @@ if (/^https?:$/.test(location.protocol)) {
   }, true);
   addEventListener('mousedown', e => { if (kutu && e.target !== kutu) kapat(); }, true); addEventListener('scroll', kapat, true); addEventListener('focusout', () => setTimeout(() => { if (document.activeElement?.tagName !== 'INPUT') kapat(); }, 150), true);
 }
+
+/* Fare hareketleri: sağ tuşa basılı tutup çiz. Windows'ta sağ tık menüsü tuş bırakılınca açıldığı için hareket yapılınca menü bastırılır. */
+if (process.platform === 'win32' && /^(https?|file):$/.test(location.protocol)) {
+  let acik = false, bas = null, yon = '', nokta = [], bastir = false, kap = null, cizgi, yazi; const AD = { D: 'Yeni sekme', L: 'Geri', R: 'İleri', DR: 'Sekmeyi kapat', UD: 'Yenile', RU: 'Kapananı aç', U: 'Sekme vitrini' };
+  ipcRenderer.invoke('og:hareketAcik').then(x => { acik = x; }); const bit = () => { kap?.remove(); kap = null; bas = null; };
+  addEventListener('mousedown', e => { bastir = false; if (e.isTrusted && e.button === 2 && acik) { bas = [e.clientX, e.clientY]; yon = ''; nokta = [[...bas]]; } else bit(); }, true);
+  addEventListener('mousemove', e => { if (!bas) return; if (!(e.buttons & 2)) return bit(); const dx = e.clientX - bas[0], dy = e.clientY - bas[1]; nokta.push([e.clientX, e.clientY]); if (Math.hypot(dx, dy) > 34) { const y = Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 'R' : 'L' : dy > 0 ? 'D' : 'U'; if (yon.at(-1) !== y) yon += y; bas = [e.clientX, e.clientY]; }
+    if (!yon) return; if (!kap) { kap = document.createElement('div'); kap.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none'; const g = kap.attachShadow({ mode: 'closed' }), N = 'http://www.w3.org/2000/svg', s = document.createElementNS(N, 'svg'); s.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'; cizgi = document.createElementNS(N, 'polyline'); for (const [k, v] of Object.entries({ fill: 'none', stroke: '#4a9dff', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) cizgi.setAttribute(k, v); s.append(cizgi); yazi = document.createElement('div'); yazi.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px 24px;border-radius:18px;background:#161e30ee;color:#fff;font:600 19px "Segoe UI",sans-serif;box-shadow:0 18px 60px #0007'; g.append(s, yazi); document.documentElement.append(kap); }
+    cizgi.setAttribute('points', nokta.map(p => p.join()).join(' ')); yazi.textContent = AD[yon] || 'Tanınmayan hareket'; yazi.style.opacity = AD[yon] ? 1 : .55; }, true);
+  addEventListener('mouseup', e => { if (e.button !== 2 || !bas) return; const y = yon; bit(); if (!y) return; bastir = true; setTimeout(() => { bastir = false; }, 400); if (AD[y]) ipcRenderer.send('og:hareket', y); }, true);
+  addEventListener('contextmenu', e => { if (bastir) { e.preventDefault(); e.stopImmediatePropagation(); bastir = false; } }, true); addEventListener('blur', bit);
+}
