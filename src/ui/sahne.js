@@ -5,7 +5,7 @@ const FS=`precision highp float;uniform vec2 R,S;uniform float T,Y,A,F,L;uniform
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 mat2 m=mat2(.8,.6,-.6,.8);
-float fb(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n(p);p=m*p*2.03;a*=.5;}return v;}
+float fb(vec2 p){float v=0.,a=.5;for(int i=0;i<6;i++){v+=a*n(p);p=m*p*2.03;a*=.5;}return v;}
 vec3 sun(){return normalize(vec3(S.x,S.y,1.25));}
 vec3 sky(vec3 d,float ince){float y=max(d.y,0.);vec3 c=mix(H,Z,pow(smoothstep(0.,.6,y),.6));float g=max(dot(d,sun()),0.);
  c+=C*(pow(g,5.)*.16+pow(g,40.)*.26+pow(g,420.)*.55)*(1.-.72*Y);
@@ -18,12 +18,12 @@ float w(vec2 p){float v=0.,a=.55;p.x*=.62;for(int i=0;i<5;i++){v+=a*(1.-abs(n(p+
 vec2 kc(vec2 q){return vec2(q.x/2.4+.5,(q.y-U)/.6);}
 void main(){vec2 q=(gl_FragCoord.xy-.5*R)/R.y;vec3 d=normalize(vec3(q.x,q.y-U,1.25)),c;
  vec3 uz=mix(H*.46+Z*.2,vec3(.012,.02,.04),.42+.26*Y),yk=mix(H*.1+Z*.06,vec3(.004,.007,.014),.7);
- if(q.y>U){c=sky(d,1.);float a=distance(q,S+vec2(0.,U)),r=.04-.006*Y;float dk=smoothstep(r,r-.003,a);vec3 ay=mix(mix(C,vec3(1.,.95,.85),.55)*6.5,C*1.5,Y);if(Y>.5)ay*=.72+.4*fb(q*34.);c=mix(c,ay,dk*.96);
+ if(q.y>U){c=sky(d,1.);float a=distance(q,S+vec2(0.,U)),r=.036-.003*Y;float dk=smoothstep(r,r-.0016,a),al=smoothstep(.24,.6,S.y);vec3 sic=mix(vec3(1.,.42,.12)*2.2,vec3(1.,.93,.78)*7.,al);sic=mix(sic*vec3(1.,.72,.55),sic,smoothstep(-r,r,q.y-S.y-U));vec3 ay=mix(sic,C*1.5,Y);c+=C*exp(-a*13.)*.34*(1.-.6*Y);if(Y>.5)ay*=.72+.4*fb(q*34.);c=mix(c,ay,dk*.96);
   vec3 k=texture2D(K,kc(q)).rgb;if(q.y-U<.598){float sis=smoothstep(.11,0.,q.y-U);c=mix(c,mix(uz,H*.8,sis*(.3+.4*F)),k.r*.93);c=mix(c,yk,k.g);c+=vec3(1.,.66,.28)*k.b*L*1.25;}
   c=mix(c,H*1.02,exp(-(q.y-U)*(26.-20.*F))*(.26+.55*F)*(1.-k.g*.8));
  }else{float z=.115/-d.y;vec2 p=d.xz*z*9.;p.y+=T*.12;float e=.012+z*.012,b=w(p);vec2 g=vec2(w(p+vec2(e,0.))-b,w(p+vec2(0.,e))-b)/e;float at=.21/(1.+z*.34);vec3 N=normalize(vec3(-g.x*at,1.,-g.y*at)),r=reflect(d,N);r.y=abs(r.y)+.012;r=normalize(r);
   float fr=.035+.965*pow(1.-max(dot(N,-d),0.),5.);fr=min(fr,.93);c=mix(D*(.7+.55*b),sky(r,0.),fr);float s=max(dot(r,sun()),0.);c+=C*(pow(s,900.)*2.6+pow(s,130.)*.42)*(1.-.45*Y);
-  float dy=U-q.y;vec2 y=vec2(q.x+N.x*(.02+dy*.22),U+dy*(1.05)+N.z*(.03+dy*.35));vec3 k=texture2D(K,kc(y)).rgb;k*=step(U,y.y);c=mix(c,uz*.8,k.r*.42*fr);c=mix(c,yk*1.2,k.g*.68);
+  float dy=U-q.y;vec2 y=vec2(q.x+N.x*(.02+dy*.22),U+dy*(1.05)+N.z*(.03+dy*.35));vec3 k=texture2D(K,kc(y)).rgb;k*=step(U,y.y);c=mix(c,uz*.8,k.r*.42*fr);c=mix(c,yk*1.2,k.g*.68*(1.-smoothstep(.13,.25,dy)));
   vec3 l=vec3(0.);for(int i=0;i<5;i++){float fi=float(i);float yl=dy*(.25+fi*.17);l+=texture2D(K,kc(vec2(q.x+N.x*(.012+dy*.14),U+yl))).b*max(step(.44,q.x),smoothstep(.032,.02,yl));}c+=vec3(1.,.6,.25)*l*L*.17*(.35+b);
   vec3 nk=texture2D(K,vec2(q.x/2.4+.5,(q.y-U)/.6)).rgb;c=mix(c,H*.95,exp(-dy*30.)*(.4+.35*F));}
  c*=1.12;c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14);c=pow(clamp(c,0.,1.),vec3(.4545));c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,1.12);
@@ -64,13 +64,13 @@ const Sahne={calis:false,say:0,t0:performance.now(),son:0,
   this.u={};for(const n of['R','S','T','Y','A','F','L','Z','H','C','D'])this.u[n]=g.getUniformLocation(p,n);c.addEventListener('webglcontextlost',e=>{e.preventDefault();this.g=null;document.documentElement.classList.add('gokyok')});new ResizeObserver(()=>{this.boy();this.ciz()}).observe(c);this.boy()},
  /* Ekranın gerçek pikseli kadar çizer (4K'ya kadar). Büyük ekranda şehir dokusu da iki kat ayrıntılı üretilir. */
  kademe:0,kalite:'oto',
- boy(){const c=this.c,g=this.g;if(!g)return;const enc=this.kalite==='hafif'?2.1e6:8.3e6,kc=this.kalite==='oto'?[1,1,.85,.7][this.kademe]||.7:1,d=Math.min(devicePixelRatio,this.kalite==='hafif'?1:2),o=Math.min(d*kc,Math.sqrt(enc/Math.max(1,c.clientWidth*c.clientHeight)));
+ boy(){const c=this.c,g=this.g;if(!g)return;const enc=this.kalite==='hafif'?2.1e6:8.3e6,d=Math.min(devicePixelRatio,this.kalite==='hafif'?1:2),o=Math.min(d,Math.sqrt(enc/Math.max(1,c.clientWidth*c.clientHeight)));
   const w=Math.max(2,Math.round(c.clientWidth*o)),h=Math.max(2,Math.round(c.clientHeight*o));if(c.width!==w||c.height!==h){c.width=w;c.height=h}
   const t=w>1700&&g.getParameter(g.MAX_TEXTURE_SIZE)>=8192?2:1;if(!(this.dk>=t)){this.dk=t;g.texImage2D(g.TEXTURE_2D,0,g.RGB,g.RGB,g.UNSIGNED_BYTE,siluet(t));g.generateMipmap(g.TEXTURE_2D);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE)}},
  kaliteSec(k){if(k===this.kalite)return;this.kalite=k;this.kademe=0;this.yavas=false;this.say=this.top=0;if(this.g){this.boy();this.ciz()}},
  ayarla(o){this.o=o;if(!this.calis)this.ciz()},
  ciz(){const g=this.g,o=this.o;if(!g||!o)return;const u=this.u,l=x=>{const v=parseInt(x.slice(1),16);return[v>>16,v>>8&255,v&255].map(i=>(i/255)**2.2)};g.viewport(0,0,this.c.width,this.c.height);g.uniform2f(u.R,this.c.width,this.c.height);g.uniform2f(u.S,...o.gunes);g.uniform1f(u.T,40+(performance.now()-this.t0)/1000);g.uniform1f(u.Y,o.yildiz);g.uniform1f(u.A,o.kutup);g.uniform1f(u.F,o.sis);g.uniform1f(u.L,o.isik);g.uniform3f(u.Z,...l(o.z));g.uniform3f(u.H,...l(o.h));g.uniform3f(u.C,...l(o.c));g.uniform3f(u.D,...l(o.d));g.drawArrays(g.TRIANGLES,0,3)},
  oynat(b){b=b&&!matchMedia('(prefers-reduced-motion:reduce)').matches&&!document.hidden&&!this.yavas;if(b===this.calis)return;this.calis=b;this.say=this.top=0;this.bas=performance.now();
-  /* Zorlanırsa önce kare hızını düşürür, netliği en son azaltır; yine yetmezse tam netlikte sabit resme döner */
-  const f=t=>{if(!this.calis)return;requestAnimationFrame(f);const ara=this.kalite==='oto'?[33,50,50,62][this.kademe]||62:33,f0=t-this.son;if(f0<ara-3)return;this.son=t;
-   if(this.kalite!=='yuksek'&&t-this.bas>2500&&f0<1000){this.top+=f0;if(++this.say>=40){const o=this.top/this.say;this.say=this.top=0;if(o>ara*1.55){if(++this.kademe>3){this.kademe=0;this.yavas=true;this.calis=false}this.boy()}}}this.ciz()};if(b)requestAnimationFrame(f)}};
+  /* Zorlanırsa yalnız kare hızını düşürür, netlik hiç azalmaz; yetmezse tam netlikte sabit resme döner */
+  const f=t=>{if(!this.calis)return;requestAnimationFrame(f);const ara=this.kalite==='oto'?[33,50,66][this.kademe]||66:33,f0=t-this.son;if(f0<ara-3)return;this.son=t;
+   if(this.kalite!=='yuksek'&&t-this.bas>2500&&f0<1000){this.top+=f0;if(++this.say>=40){const o=this.top/this.say;this.say=this.top=0;if(o>ara*1.55){if(++this.kademe>2){this.kademe=0;this.yavas=true;this.calis=false}this.boy()}}}this.ciz()};if(b)requestAnimationFrame(f)}};

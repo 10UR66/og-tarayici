@@ -1,2 +1,6 @@
-- Gmail ve diğer Google sayfaları: Google girişi engellediğinde Chrome'un ayrı penceresinde açma
-- Gmail'i Programlarım'a ekleme
+- Büyük ekranda arayüz de büyüyor (Ayarlar > Arayüz boyutu)
+- Manzaranın netliği hiçbir durumda düşmüyor
+- Yüksek çözünürlüklü sekme önizlemeleri ve site simgeleri
+- Göz at: Shift + tık ile bağlantıyı sekme açmadan kartta gör
+- Odak modu (Ctrl+F10): yalnız sayfa kalır
+- Yenilenen başlangıç, sekme vitrini, ayarlar ve geçmiş

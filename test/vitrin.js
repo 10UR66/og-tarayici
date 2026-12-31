@@ -1,0 +1,12 @@
+/* Büyük ekran denetimi: her görünümü tam pikselde çeker */
+const {execSync}=require('child_process'),bek=ms=>new Promise(r=>setTimeout(r,ms));
+module.exports=async({app,komut,pencereler,ses,ayar,program,sorgu,yerimi})=>{const [p]=pencereler,ui=c=>p.win.webContents.executeJavaScript(c,true),ust=c=>p.ust.webContents.executeJavaScript(c,true),cek=n=>execSync(`import -window root /tmp/og/b-${n}.png`);
+ const sayfa=(t,r)=>`<!doctype html><meta charset=utf-8><title>${t}</title><link rel=icon href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='${encodeURIComponent(r)}'/><circle cx='16' cy='16' r='7' fill='white'/></svg>"><body style="font:17px/1.6 sans-serif;margin:0"><div style="background:${r};color:#fff;padding:56px"><h1>${t}</h1></div><div style="padding:40px;max-width:800px">${'<p>Üsküdar iskelesinden kalkan vapur sabah saatlerinde yoğun ilgi gördü. Yolcular yolculuğun hızlı ve rahat olduğunu söyledi.</p>'.repeat(9)}</div>`;
+ const L={'haber.test':['Boğaz hattında yeni vapur','#b3324a'],'spor.test':['Günün maç özetleri','#222'],'tarif.test':['Fırında kabak tatlısı','#c8741c'],'hava.test':['İstanbul hava durumu','#2566c4'],'dys.saglik.gov.tr':['Doküman Yönetim Sistemi','#1d7a55']};
+ ses.protocol.handle('https',r=>{const u=new URL(r.url),l=L[u.hostname];return l?new Response(sayfa(...l),{headers:{'content-type':'text/html'}}):new Response('',{status:404})});
+ await bek(2500);p.win.setBounds({x:0,y:0,width:2560,height:1440});program.veri.push({id:'kt',ad:'Komisyon Tablosu',url:'file:///tmp/og/program.html'},{id:'gm',ad:'Gmail',url:'https://mail.google.com/'},{id:'pn',ad:'Gider Tahakkuk Panosu',url:'file:///tmp/og/pano.html'});
+ for(const k of Object.keys(L)){p.ac('https://'+k+'/');await bek(1500)}
+ const h=p.sekmeler.find(s=>/haber/.test(s.url)),sp=p.sekmeler.find(s=>/spor/.test(s.url));p.gruplar.push({id:'g',ad:'Okunacak',renk:1,alan:'is',kapali:false});h.grup=sp.grup='g';p.gonder('ortak',await sorgu.baslangic(p));await bek(600);cek('sayfa');
+ for(const s of [9.5,17.9,22.5]){p.ac('og://yeni');await ui(`OG_SAAT=${s};tema()`);await bek(9000);cek('yeni-'+s);p.kapat(p.aktif.id);await bek(300)}
+ await komut.vitrin(p);await bek(5000);cek('vitrin');await ust('kapat()');komut.kutu(p,'');await bek(500);await ust('girdi.value="vapur";getir()');await bek(3000);cek('kutu');await ust('kapat()');komut.menu(p);await bek(2500);cek('menu');await ust('kapat()');
+ for(const s of ['ayarlar','gecmis','uzantilar']){p.git('og://'+s);await bek(3500);cek(s)}app.exit()};
